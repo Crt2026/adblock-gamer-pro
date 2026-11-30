@@ -173,7 +173,35 @@ public final class Blocklist {
         "sb.scorecardresearch.com", "b.scorecardresearch.com",
         "tr.snapchat.com", "sc-static.net", "app-analytics.snapchat.com",
         "beacons.gcp.gvt2.com", "beacons.gvt2.com",
-        "adservice.google.es", "adservice.google.cl", "adservice.google.com.mx"
+        "adservice.google.es", "adservice.google.cl", "adservice.google.com.mx",
+        // Emochi / FlowGPT y redes de anuncios comunes en apps de chat IA
+        "api.mollyflow.com", "adx.mollyflow.com", "ads.mollyflow.com",
+        "x.mollyflow.com", "mmtk.mollyflow.com", "mmds.mollyflow.com",
+        "thecatmachine.com", "x.thecatmachine.com", "blueduckredapple.com", "x.blueduckredapple.com",
+        "toponadss.com", "ssp.toponadss.com", "adx-os.toponadss.com",
+        "tpbid.com", "log.tpbid.com", "api.tpbid.com",
+        "anythinktech.com", "toponad.com", "tradplusad.com", "tradplus.com",
+        "sg.tdatamaster.com", "tk.anythinktech.com", "aa.birdgesdk.com",
+        "bidmachine.io", "ssp.bidmachine.io", "x.everestop.io",
+        "yodo1.com", "api.yodo1.com", "sdk.yodo1.com", "ro.yodo1api.com",
+        "bigoad.com", "ad.bigoad.com", "api.bigoad.com", "sg-static.bigoad.com",
+        "mtgglobals.com", "cdn-adn-https.mtgglobals.com",
+        "adsmoloco.com", "sdkopmetrics-us.dsp-api.moloco.com",
+        "l.doubleclick.net", "googleads4.g.doubleclick.net",
+        "adclick.g.doubleclick.net", "googleadservices.com",
+        "pagead-googlehosted.l.google.com", "partnerad.l.doubleclick.net",
+        "adsafeprotected.com", "dt.adsafeprotected.com", "pixel.adsafeprotected.com",
+        "crashlyticsreports-pa.googleapis.com", "firebase-settings.crashlytics.com",
+        "impression.link", "tracking.lenzmx.com", "ads.pubmatic.com",
+        "hbopenbid.pubmatic.com", "image8.pubmatic.com",
+        "ow.pubmatic.com", "simage2.pubmatic.com",
+        "ads.inmobi.com", "config.inmobi.com", "et.w.inmobi.com",
+        "i.l.inmobicdn.net", "i.l-dsp.inmobicdn.net",
+        "api.applovin.com", "a.applovin.com", "img.applovin.com",
+        "pdn.applovin.com", "prod-a.applovin.com", "stage-a.applovin.com",
+        "events.ads.vungle.com", "api.vungle.com", "logs.ads.vungle.com",
+        "adx-fra.op.hicloud.com", "events.op.hicloud.com",
+        "dsp-adcreative-prod.zeus.monarch.kargo.com"
     };
 
     /** Tokens de "bloqueo total" que complementan la lista de dominios. */
