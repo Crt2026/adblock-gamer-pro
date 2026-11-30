@@ -139,13 +139,51 @@ public final class Blocklist {
         "ads.pinterest.com", "adjust.com", "app.adjust.com", "branch.io",
         "app.appsflyer.com", "appsflyersdk.com", "kochava.com", "singular.net",
         "banner.adcomplicated.com", "popads.net", "popunder.adcomplicated.com",
-        "adservice.google.com", "pagead2.googlesyndication.com"
+        "adservice.google.com", "pagead2.googlesyndication.com",
+        "app-measurement.com", "firebaselogging-pa.googleapis.com",
+        "firebaselogging.googleapis.com", "firebaseinstallations.googleapis.com",
+        "an.facebook.com", "ads.linkedin.com", "px.ads.linkedin.com", "analytics.google.com",
+        "www.googleadservices.com", "www.googletagmanager.com",
+        "www.googletagservices.com", "bat.bing.com", "ads.yahoo.com",
+        "ads.yap.yahoo.com", "appmetrica.yandex.com", "mc.yandex.ru",
+        "api2.branch.io", "events.appsflyer.com", "register.appsflyer.com",
+        "sdk.iad-01.braze.com", "sdk.fra-01.braze.com",
+        "wd.adcolony.com", "ads30.adcolony.com",
+        "events3alt.adcolony.com", "adc3-launch.adcolony.com",
+        "ads.mopub.com", "api.vungle.com",
+        "config.unityads.unity3d.com", "auction.unityads.unity3d.com",
+        "webview.unityads.unity3d.com", "publisher-event.unityads.unity3d.com",
+        "init.supersonicads.com", "outcome.supersonicads.com",
+        "ads.ironsrc.com", "track.ironsrc.com",
+        "ms.applovin.com", "rt.applovin.com", "d.applovin.com",
+        "ads.api.vungle.com", "adx.ads.vungle.com",
+        "t.appsflyer.com", "impression.appsflyer.com",
+        "tiktokv.com", "analytics.tiktok.com", "mon.tiktokv.com",
+        "log.byteoversea.com", "xlog.byteoversea.com",
+        "cdn-adn-https.rayjump.com", "analytics.rayjump.com",
+        "setting.rayjump.com", "net.rayjump.com",
+        "tk.anythinktech.com", "api.anythinktech.com", "da.anythinktech.com",
+        "pangle.io", "api16-access-sg.pangle.io", "log-sg.pangle.io",
+        "bidder.criteo.com", "gum.criteo.com", "static.criteo.net",
+        "ads.inmobi.com", "i.w.inmobi.com", "telemetry.sdk.inmobi.com",
+        "cdn.liftoff.io", "impression-europe.liftoff.io",
+        "ads.bidmachine.io", "api.bidmachine.io",
+        "s.amazon-adsystem.com", "aax.amazon-adsystem.com",
+        "z.moatads.com", "px.moatads.com",
+        "sb.scorecardresearch.com", "b.scorecardresearch.com",
+        "tr.snapchat.com", "sc-static.net", "app-analytics.snapchat.com",
+        "beacons.gcp.gvt2.com", "beacons.gvt2.com",
+        "adservice.google.es", "adservice.google.cl", "adservice.google.com.mx"
     };
 
     /** Tokens de "bloqueo total" que complementan la lista de dominios. */
     private static final String[] TOTAL_BLOCK_KEYWORDS = {
         "banner", "popunder", "popup", "video-ads", "videoad", "adserver",
-        "pixel", "telemetry", "tracker", "tracking", "beacon", "sponsor"
+        "pixel", "telemetry", "tracker", "tracking", "beacon", "sponsor",
+        "analytics", "metrics", "advertising", "adclick", "adform", "adnxs",
+        "adsafeprotected", "adsrvr", "adtech", "adtrack", "affiliate",
+        "doubleclick", "googlesyndication", "googleadservices", "adsystem",
+        "app-measurement", "crashlytics", "syndication", "promoted"
     };
 
     private static volatile Set<String> ASSET_SET;
@@ -211,12 +249,32 @@ public final class Blocklist {
 
         /** v6.2: patrones adicionales del modo "Bloqueo total de anuncios (de todo)". */
         private static boolean matchesTotalPattern(String h) {
+            if (isLikelyAdHost(h)) return true;
             for (String kw : TOTAL_BLOCK_KEYWORDS) {
-                if (h.equals(kw) || h.startsWith(kw + ".") || h.contains("." + kw + ".")) {
+                if (h.equals(kw) || h.startsWith(kw + ".") || h.contains("." + kw + ".")
+                        || h.contains("-" + kw + ".") || h.contains(kw + "-")
+                        || h.startsWith(kw)) {
                     return true;
                 }
             }
             return false;
+        }
+
+        /** Heurística agresiva: subdominios tipo ads.*, ad.*, track.*, analytics.*, etc. */
+        private static boolean isLikelyAdHost(String h) {
+            String[] labels = h.split("\\.");
+            if (labels.length < 2) return false;
+            String l0 = labels[0];
+            return l0.equals("ads") || l0.equals("ad") || l0.equals("adv")
+                    || l0.equals("adserver") || l0.equals("adservice")
+                    || l0.equals("analytics") || l0.equals("tracking")
+                    || l0.equals("tracker") || l0.equals("telemetry")
+                    || l0.equals("metrics") || l0.equals("pixel")
+                    || l0.equals("beacon") || l0.equals("measure")
+                    || l0.equals("stats") || l0.startsWith("ads-")
+                    || l0.startsWith("ad-") || l0.startsWith("track-")
+                    || l0.startsWith("analytics-") || l0.startsWith("pixel-")
+                    || l0.startsWith("telemetry-") || l0.startsWith("metrics-");
         }
 
         private static boolean matchesAdPattern(String h) {

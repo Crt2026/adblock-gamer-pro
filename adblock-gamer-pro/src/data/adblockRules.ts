@@ -293,6 +293,22 @@ export const TOTAL_BLOCK_KEYWORDS = [
   'popunder',
   'sponsor',
   'pixel',
+  'advertising',
+  'adclick',
+  'adform',
+  'adnxs',
+  'adsafeprotected',
+  'adsrvr',
+  'adtech',
+  'adtrack',
+  'affiliate',
+  'doubleclick',
+  'googlesyndication',
+  'googleadservices',
+  'adsystem',
+  'app-measurement',
+  'syndication',
+  'promoted',
 ];
 
 const builtinSet = new Set(BUILTIN_AD_DOMAINS);
@@ -384,6 +400,12 @@ export function evaluateDomain(
   }
 
   if (blockAllMode) {
+    const l0 = host.split('.')[0] || '';
+    const adLabels = ['ads','ad','adv','adserver','adservice','analytics','tracking','tracker','telemetry','metrics','pixel','beacon','measure','stats'];
+    const adPrefixes = ['ads-','ad-','track-','analytics-','pixel-','telemetry-','metrics-'];
+    if (adLabels.includes(l0) || adPrefixes.some(p => l0.startsWith(p))) {
+      return { domain: host, blocked: true, reason: `Bloqueo total: subdominio publicitario (${l0})` };
+    }
     for (const kw of TOTAL_BLOCK_KEYWORDS) {
       if (host.includes(kw)) {
         return { domain: host, blocked: true, reason: `Bloqueo total de rastreo/anuncios (${kw})` };
