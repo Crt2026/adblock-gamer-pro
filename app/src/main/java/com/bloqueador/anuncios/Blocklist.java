@@ -19,7 +19,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
-/** Lista de dominios publicitarios orientada a juegos móviles y apps Android. */
+/** Lista de dominios publicitarios orientada a juegos móviles y apps Android (v6.5). */
 public final class Blocklist {
 
     public static final String PREFS = "bloqueo_prefs";
@@ -35,8 +35,11 @@ public final class Blocklist {
     public static final String KEY_META_BLOCK = "meta_block";
     public static final String KEY_NOTIFY_BLOCKS = "notify_blocks";
     public static final String KEY_BLOCK_ALL = "block_all";
+    public static final String KEY_VIDEO_BLOCK = "video_ads_block";
+    public static final String KEY_HONOR_TELEMETRY = "honor_telemetry_block";
     public static final String KEY_NETWORK_SCOPE = "network_scope";
     public static final String KEY_BLOCKLIST_VERSION = "blocklist_version";
+    public static final String KEY_ANTI_DISCONNECT = "anti_disconnect";
 
     private static final String[] BUILTIN = {
         // Google / AdMob / DoubleClick / IMA / Medición
@@ -49,6 +52,7 @@ public final class Blocklist {
         "ep2.adtrafficquality.google", "csi.gstatic.com", "app-measurement.com",
         "adservice.google.cl", "adservice.google.es", "adservice.google.com.mx",
         "adservice.google.com.ar", "adservice.google.com.co", "adservice.google.com.pe",
+        "adservice.google.com.br",
         // Meta Audience Network
         "facebook.net", "facebookads.com", "audiencenetwork.com",
         "an.facebook.com", "ads.facebook.com", "fbads.com",
@@ -98,6 +102,8 @@ public final class Blocklist {
         "doubleverify.com", "adsafeprotected.com", "moatads.com", "omid.io",
         "adx.ads.oppomobile.com", "ads.heytapmobile.com", "ads.xiaomi.com",
         "ad.xiaomi.com", "sdkconfig.ad.xiaomi.com",
+        "metrics-drcn.dt.hihonorcloud.com", "metrics.data.hicloud.com",
+        "metrics-dre.dt.hicloud.com", "logservice.hicloud.com",
         "yandexadexchange.net", "ads.vk.com", "mytarget.ru", "ad.mail.ru",
         // Exchanges, SSP y atribución publicitaria
         "pubmatic.com", "rubiconproject.com", "openx.net",
@@ -126,8 +132,7 @@ public final class Blocklist {
         "x-adguard.freedns.controld.com", "x-stevenblack.freedns.controld.com"
     };
 
-    /** v6.2 - "Bloqueo total de anuncios (de todo)": juegos, video/YouTube, popups,
-     *  banners, píxeles, telemetría y SDKs de publicidad que se añaden a la lista base. */
+    /** v6.5 - "Bloqueo total de anuncios (de todo)": almacenado sin duplicar los 204k dominios base. */
     private static final String[] TOTAL_BLOCK_DOMAINS = {
         "ads.youtube.com", "ad.youtube.com", "ad.doubleclick.net", "static.doubleclick.net",
         "s0.2mdn.net", "tpc.googlesyndication.com", "securepubads.g.doubleclick.net",
@@ -158,7 +163,7 @@ public final class Blocklist {
         "ms.applovin.com", "rt.applovin.com", "d.applovin.com",
         "ads.api.vungle.com", "adx.ads.vungle.com",
         "t.appsflyer.com", "impression.appsflyer.com",
-        "tiktokv.com", "analytics.tiktok.com", "mon.tiktokv.com",
+        "tiktokv.com", "mon.tiktokv.com", "log-va.tiktokv.com",
         "log.byteoversea.com", "xlog.byteoversea.com",
         "cdn-adn-https.rayjump.com", "analytics.rayjump.com",
         "setting.rayjump.com", "net.rayjump.com",
@@ -181,7 +186,7 @@ public final class Blocklist {
         "toponadss.com", "ssp.toponadss.com", "adx-os.toponadss.com",
         "tpbid.com", "log.tpbid.com", "api.tpbid.com",
         "anythinktech.com", "toponad.com", "tradplusad.com", "tradplus.com",
-        "sg.tdatamaster.com", "tk.anythinktech.com", "aa.birdgesdk.com",
+        "sg.tdatamaster.com", "aa.birdgesdk.com",
         "bidmachine.io", "ssp.bidmachine.io", "x.everestop.io",
         "yodo1.com", "api.yodo1.com", "sdk.yodo1.com", "ro.yodo1api.com",
         "bigoad.com", "ad.bigoad.com", "api.bigoad.com", "sg-static.bigoad.com",
@@ -195,23 +200,65 @@ public final class Blocklist {
         "impression.link", "tracking.lenzmx.com", "ads.pubmatic.com",
         "hbopenbid.pubmatic.com", "image8.pubmatic.com",
         "ow.pubmatic.com", "simage2.pubmatic.com",
-        "ads.inmobi.com", "config.inmobi.com", "et.w.inmobi.com",
+        "config.inmobi.com", "et.w.inmobi.com",
         "i.l.inmobicdn.net", "i.l-dsp.inmobicdn.net",
         "api.applovin.com", "a.applovin.com", "img.applovin.com",
         "pdn.applovin.com", "prod-a.applovin.com", "stage-a.applovin.com",
-        "events.ads.vungle.com", "api.vungle.com", "logs.ads.vungle.com",
+        "events.ads.vungle.com", "logs.ads.vungle.com",
         "adx-fra.op.hicloud.com", "events.op.hicloud.com",
-        "dsp-adcreative-prod.zeus.monarch.kargo.com"
+        "metrics-drcn.dt.hihonorcloud.com", "metrics.data.hicloud.com",
+        "dsp-adcreative-prod.zeus.monarch.kargo.com",
+        "doh.dns.apple.com", "mask.icloud.com", "dns.alidns.com", "doh.pub"
     };
+
+    private static final Set<String> TOTAL_EXTRA_SET = buildDomainSet(TOTAL_BLOCK_DOMAINS);
+
+    /** v6.5 - Servidores de video-ads pre-roll / mid-roll (YouTube Ads, IMA, Teads, SpotX, JWPlayer). */
+    private static final String[] VIDEO_AD_DOMAINS = {
+        "imasdk.googleapis.com", "dai.google.com", "ads.youtube.com",
+        "ad.youtube.com", "s0.2mdn.net", "s1.2mdn.net",
+        "teads.tv", "a.teads.tv", "t.teads.tv",
+        "spotx.tv", "spotxchange.com", "search.spotxchange.com",
+        "vdo.ai", "a.vdo.ai", "jwpltx.com", "jwpcdn.com",
+        "tremorhub.com", "springserve.com", "vid.springserve.com",
+        "innovid.com", "s.innovid.com", "fwmrm.net", "2mdn.net",
+        "video-ad-stats.googlesyndication.com", "pubads.g.doubleclick.net"
+    };
+
+    private static final Set<String> VIDEO_AD_SET = buildDomainSet(VIDEO_AD_DOMAINS);
+
+    /** v6.5 - Telemetría OEM / anuncios del sistema en HONOR, MagicOS, Huawei, Xiaomi y Oppo. */
+    private static final String[] HONOR_TELEMETRY_DOMAINS = {
+        "metrics-drcn.dt.hihonorcloud.com", "metrics-dre.dt.hihonorcloud.com",
+        "metrics-dra.dt.hihonorcloud.com", "logservice.hihonorcloud.com",
+        "adx-drcn.op.hihonorcloud.com", "events-drcn.op.hihonorcloud.com",
+        "metrics.data.hicloud.com", "metrics1.data.hicloud.com",
+        "metrics2.data.hicloud.com", "logservice.hicloud.com",
+        "adx-fra.op.hicloud.com", "events.op.hicloud.com",
+        "ads.xiaomi.com", "ad.xiaomi.com", "sdkconfig.ad.xiaomi.com",
+        "tracking.intl.miui.com", "data.mistat.xiaomi.com",
+        "adx.ads.oppomobile.com", "ads.heytapmobile.com"
+    };
+
+    private static final Set<String> HONOR_TELEMETRY_SET = buildDomainSet(HONOR_TELEMETRY_DOMAINS);
+
+    private static Set<String> buildDomainSet(String[] domains) {
+        Set<String> s = new HashSet<>(domains.length * 2);
+        for (String d : domains) {
+            String n = norm(d);
+            if (!TextUtils.isEmpty(n)) s.add(n);
+        }
+        return Collections.unmodifiableSet(s);
+    }
 
     /** Tokens de "bloqueo total" que complementan la lista de dominios. */
     private static final String[] TOTAL_BLOCK_KEYWORDS = {
         "banner", "popunder", "popup", "video-ads", "videoad", "adserver",
-        "pixel", "telemetry", "tracker", "tracking", "beacon", "sponsor",
-        "analytics", "metrics", "advertising", "adclick", "adform", "adnxs",
-        "adsafeprotected", "adsrvr", "adtech", "adtrack", "affiliate",
-        "doubleclick", "googlesyndication", "googleadservices", "adsystem",
-        "app-measurement", "crashlytics", "syndication", "promoted"
+        "adservice", "adx", "pixel", "telemetry", "tracker", "tracking",
+        "beacon", "sponsor", "analytics", "metrics", "advertising", "adclick",
+        "adform", "adnxs", "adsafeprotected", "adsrvr", "adtech", "adtrack",
+        "affiliate", "doubleclick", "googlesyndication", "googleadservices",
+        "adsystem", "app-measurement", "crashlytics", "syndication", "promoted"
     };
 
     private static volatile Set<String> ASSET_SET;
@@ -244,15 +291,28 @@ public final class Blocklist {
 
     public static final class RuleSet {
         private final Set<String> base;
+        private final Set<String> extraTotal;
+        private final Set<String> extraVideo;
+        private final Set<String> extraHonor;
         private final Set<String> customBlock;
         private final Set<String> customAllow;
         private final boolean blockAll;
+        private final boolean videoBlock;
+        private final boolean honorTelemetry;
 
-        RuleSet(Set<String> base, Set<String> cb, Set<String> ca, boolean blockAll) {
+        RuleSet(Set<String> base, Set<String> extraTotal,
+                Set<String> extraVideo, Set<String> extraHonor,
+                Set<String> cb, Set<String> ca,
+                boolean blockAll, boolean videoBlock, boolean honorTelemetry) {
             this.base = base;
+            this.extraTotal = extraTotal;
+            this.extraVideo = extraVideo;
+            this.extraHonor = extraHonor;
             this.customBlock = cb;
             this.customAllow = ca;
             this.blockAll = blockAll;
+            this.videoBlock = videoBlock;
+            this.honorTelemetry = honorTelemetry;
         }
 
         public boolean isBlocked(String host) {
@@ -268,14 +328,34 @@ public final class Blocklist {
             i = -1;
             while (true) {
                 String part = h.substring(i + 1);
-                if (base.contains(part) || customBlock.contains(part)) return true;
+                if (base.contains(part) || customBlock.contains(part)
+                        || (blockAll && extraTotal.contains(part))
+                        || (videoBlock && extraVideo.contains(part))
+                        || (honorTelemetry && extraHonor.contains(part))) {
+                    return true;
+                }
                 i = h.indexOf('.', i + 1);
                 if (i < 0 || i == h.length() - 1) break;
             }
-            return matchesAdPattern(h) || (blockAll && matchesTotalPattern(h));
+            return matchesAdPattern(h)
+                    || (blockAll && matchesTotalPattern(h))
+                    || (videoBlock && matchesVideoPattern(h))
+                    || (honorTelemetry && matchesHonorTelemetryPattern(h));
         }
 
-        /** v6.2: patrones adicionales del modo "Bloqueo total de anuncios (de todo)". */
+        private static boolean matchesVideoPattern(String h) {
+            return h.contains("videoad") || h.contains("video-ads")
+                    || h.contains(".imasdk.") || h.contains(".teads.")
+                    || h.contains(".spotx") || h.contains(".springserve.")
+                    || h.contains(".innovid.") || h.contains(".fwmrm.");
+        }
+
+        private static boolean matchesHonorTelemetryPattern(String h) {
+            return h.endsWith(".hihonorcloud.com") && (h.contains("metrics") || h.contains("logservice") || h.contains("adx") || h.contains("events"))
+                    || (h.endsWith(".hicloud.com") && (h.contains("metrics") || h.contains("logservice") || h.contains("adx") || h.contains("events")));
+        }
+
+        /** v6.5: patrones adicionales del modo "Bloqueo total de anuncios (de todo)". */
         private static boolean matchesTotalPattern(String h) {
             if (isLikelyAdHost(h)) return true;
             for (String kw : TOTAL_BLOCK_KEYWORDS) {
@@ -288,21 +368,24 @@ public final class Blocklist {
             return false;
         }
 
-        /** Heurística agresiva: subdominios tipo ads.*, ad.*, track.*, analytics.*, etc. */
+        /** Heurística agresiva: subdominios tipo ads.*, ad.*, adx.*, track.*, metrics.*, etc. */
         private static boolean isLikelyAdHost(String h) {
             String[] labels = h.split("\\.");
             if (labels.length < 2) return false;
             String l0 = labels[0];
             return l0.equals("ads") || l0.equals("ad") || l0.equals("adv")
-                    || l0.equals("adserver") || l0.equals("adservice")
-                    || l0.equals("analytics") || l0.equals("tracking")
-                    || l0.equals("tracker") || l0.equals("telemetry")
-                    || l0.equals("metrics") || l0.equals("pixel")
-                    || l0.equals("beacon") || l0.equals("measure")
-                    || l0.equals("stats") || l0.startsWith("ads-")
-                    || l0.startsWith("ad-") || l0.startsWith("track-")
-                    || l0.startsWith("analytics-") || l0.startsWith("pixel-")
-                    || l0.startsWith("telemetry-") || l0.startsWith("metrics-");
+                    || l0.equals("adx") || l0.equals("adserver")
+                    || l0.equals("adservice") || l0.equals("analytics")
+                    || l0.equals("tracking") || l0.equals("tracker")
+                    || l0.equals("telemetry") || l0.equals("metrics")
+                    || l0.equals("pixel") || l0.equals("beacon")
+                    || l0.equals("measure") || l0.equals("stats")
+                    || l0.equals("banner") || l0.equals("videoad")
+                    || l0.equals("popup") || l0.startsWith("ads-")
+                    || l0.startsWith("ad-") || l0.startsWith("adx-")
+                    || l0.startsWith("track-") || l0.startsWith("analytics-")
+                    || l0.startsWith("pixel-") || l0.startsWith("telemetry-")
+                    || l0.startsWith("metrics-");
         }
 
         private static boolean matchesAdPattern(String h) {
@@ -316,26 +399,48 @@ public final class Blocklist {
                     || h.contains(".ironsrc.") || h.contains(".ironsource.")
                     || h.contains(".vungle.") || h.contains(".doubleclick.")
                     || h.contains(".googlesyndication.") || h.contains(".googleadservices.")
-                    || h.contains(".adtrafficquality.") || h.contains(".appsflyersdk.");
+                    || h.contains(".adtrafficquality.") || h.contains(".appsflyersdk.")
+                    || h.contains(".toponadss.") || h.contains(".tpbid.");
         }
 
-        public int size() { return base.size() + customBlock.size(); }
+        public int size() {
+            return base.size() + customBlock.size()
+                    + (blockAll ? extraTotal.size() : 0)
+                    + (videoBlock ? extraVideo.size() : 0)
+                    + (honorTelemetry ? extraHonor.size() : 0);
+        }
+
         public int allowedSize() { return customAllow.size(); }
     }
 
     public static RuleSet load(Context c) {
-        return load(c, c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getBoolean(KEY_BLOCK_ALL, true));
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return load(c,
+                p.getBoolean(KEY_BLOCK_ALL, true),
+                p.getBoolean(KEY_VIDEO_BLOCK, true),
+                p.getBoolean(KEY_HONOR_TELEMETRY, true));
     }
 
     public static RuleSet load(Context c, boolean blockAll) {
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        Set<String> base = new HashSet<>(assetSet(c));
-        if (blockAll) {
-            for (String d : TOTAL_BLOCK_DOMAINS) base.add(norm(d));
-        }
-        return new RuleSet(base, parse(p.getString(KEY_CUSTOM_BLOCK, "")),
-                parse(p.getString(KEY_CUSTOM_ALLOW, "")), blockAll);
+        return load(c,
+                blockAll,
+                p.getBoolean(KEY_VIDEO_BLOCK, true),
+                p.getBoolean(KEY_HONOR_TELEMETRY, true));
+    }
+
+    public static RuleSet load(Context c, boolean blockAll, boolean videoBlock, boolean honorTelemetry) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        // Comparte el set inmutable sin clonar 200k+ strings en memoria (ahorra ~40 MB de RAM).
+        return new RuleSet(assetSet(c),
+                blockAll ? TOTAL_EXTRA_SET : Collections.emptySet(),
+                videoBlock ? VIDEO_AD_SET : Collections.emptySet(),
+                honorTelemetry ? HONOR_TELEMETRY_SET : Collections.emptySet(),
+                parse(p.getString(KEY_CUSTOM_BLOCK, "")),
+                parse(p.getString(KEY_CUSTOM_ALLOW, "")),
+                blockAll,
+                videoBlock,
+                honorTelemetry);
     }
 
     private static Set<String> parse(String raw) {
@@ -408,7 +513,7 @@ public final class Blocklist {
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(45000);
             conn.setRequestMethod("GET");
-            conn.setRequestProperty("User-Agent", "AdblockGamerPro/6.2");
+            conn.setRequestProperty("User-Agent", "AdblockGamerPro/6.5");
             if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return;
             try (InputStream in = conn.getInputStream();
                  BufferedReader br = new BufferedReader(

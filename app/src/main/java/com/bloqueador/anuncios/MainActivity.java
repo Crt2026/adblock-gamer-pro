@@ -50,6 +50,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Interfaz nativa Cyber-Reactor v6.5 sincronizada con la Web App. */
 public class MainActivity extends Activity {
 
     private static final int REQ_VPN = 42;
@@ -75,27 +76,31 @@ public class MainActivity extends Activity {
     private final TextView[] navLabels = new TextView[4];
     private int activeTab = 0;
 
-    // Header & Protection tab
-    private TextView tvTopNet, tvTopKey;
-    private LinearLayout topKeyBox, btnPower, powerInnerPlate, alertBanner;
+    // Header & Protection tab (Cyber-Reactor v6.5 — 4-ring HUD)
+    private TextView tvTopNet, tvTopKey, tvTopUptime;
+    private LinearLayout topKeyBox, btnPower, powerOuterBezel, powerInnerPlate, alertBanner;
     private View vPulseRing;
-    private ObjectAnimator pulseAnim, orbitAnim;
-    private ImageView ivTopKey, ivKey, ivOrbitalRing;
+    private ObjectAnimator pulseAnim, orbitAnim, innerOrbitAnim, microOrbitAnim, harmonicOrbitAnim;
+    private ImageView ivTopKey, ivKey, ivOrbitalRing, ivInnerOrbit, ivMicroRing, ivHarmonicRing;
     private TextView tvKeyLabel, tvState, tvSubState, tvAlertText;
-    private TextView tvHeroNet, tvHeroQuic, tvHeroSni;
+    private TextView tvHeroNet, tvHeroQuic, tvHeroSni, tvHeroVideo, tvHeroHonor;
+    private final TextView[] scopeButtons = new TextView[3];
+    private LinearLayout btnAntiDisconnect;
+    private TextView tvAntiDisconnect;
     private TextView tvAds, tvQueries, tvListCount, tvLast;
     private TextView tvRowPackets, tvRowDoh, tvRowQuic, tvRowDns;
 
     // Activity tab
     private final TextView[] filterPills = new TextView[3];
-    private int activityFilter = 0; // 0 = todos, 1 = bloqueados, 2 = permitidos
+    private int activityFilter = 0;
     private String activityQuery = "";
     private EditText etSearch;
     private LinearLayout boxHistory;
-    private TextView tvManual;
+    private TextView tvRatioPct, tvRatioDetail, tvManual;
+    private View vRatioBlocked, vRatioAllowed;
 
     // Filters tab
-    private Switch swBlockAll, swSni, swQuic, swDot, swMeta, swNotify;
+    private Switch swBlockAll, swSni, swMeta, swQuic, swDot, swNotify, swVideoAds, swHonorTelemetry;
     private Spinner spScope;
     private Spinner spProvider;
     private EditText etBlock, etAllow;
@@ -225,6 +230,9 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(ticker);
         if (pulseAnim != null) pulseAnim.cancel();
         if (orbitAnim != null) orbitAnim.cancel();
+        if (innerOrbitAnim != null) innerOrbitAnim.cancel();
+        if (microOrbitAnim != null) microOrbitAnim.cancel();
+        if (harmonicOrbitAnim != null) harmonicOrbitAnim.cancel();
         super.onDestroy();
     }
 
@@ -317,21 +325,19 @@ public class MainActivity extends Activity {
 
         TextView brand = new TextView(this);
         brand.setText("Adblock Gamer Pro");
-        brand.setTextSize(15);
+        brand.setTextSize(14.5f);
         brand.setTypeface(null, Typeface.BOLD);
         brand.setTextColor(TEXT_PRIMARY);
         titleRow.addView(brand);
 
         TextView ver = new TextView(this);
-        ver.setText("v6.2");
-        ver.setTextSize(10);
-        ver.setTypeface(null, Typeface.BOLD);
+        ver.setText("· v6.5");
+        ver.setTextSize(12);
+        ver.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         ver.setTextColor(CYAN);
-        ver.setBackground(roundedBg(Color.parseColor("#10263F"), Color.parseColor("#226087"), 999));
-        ver.setPadding(dp(7), dp(2), dp(7), dp(2));
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        vlp.setMargins(dp(7), 0, 0, 0);
+        vlp.setMargins(dp(6), 0, 0, 0);
         ver.setLayoutParams(vlp);
         titleRow.addView(ver);
 
@@ -377,7 +383,7 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    // --------------------------------------------------------- TAB 1: PROTECCIÓN
+    // --------------------------------------------------------- TAB 1: PROTECCIÓN (CYBER-REACTOR v6.5)
 
     private LinearLayout buildProtectionTab() {
         LinearLayout root = tabContainer();
@@ -385,40 +391,79 @@ public class MainActivity extends Activity {
         LinearLayout hero = cardBox(16, 13);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
 
+        // Clean unboxed live TUN0 telemetry line matching Web v6.5
+        tvTopUptime = new TextView(this);
+        tvTopUptime.setText("TUN0 · EN ESPERA · v6.5");
+        tvTopUptime.setTextSize(10.5f);
+        tvTopUptime.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        tvTopUptime.setTextColor(TEXT_MUTED);
+        tvTopUptime.setPadding(0, dp(2), 0, dp(6));
+        hero.addView(tvTopUptime);
+
+        // 4-Ring Cyber-Reactor v6.5 Stage
         FrameLayout powerStage = new FrameLayout(this);
-        int stageSize = dp(192);
+        int stageSize = dp(222);
         LinearLayout.LayoutParams stageLp = new LinearLayout.LayoutParams(stageSize, stageSize);
         stageLp.gravity = Gravity.CENTER_HORIZONTAL;
         powerStage.setLayoutParams(stageLp);
 
+        // Breathing outer halo
         vPulseRing = new View(this);
         vPulseRing.setBackground(roundedBg(Color.TRANSPARENT, Color.parseColor("#33FF4D6D"), 999));
-        FrameLayout.LayoutParams pulseLp = new FrameLayout.LayoutParams(dp(186), dp(186), Gravity.CENTER);
-        vPulseRing.setLayoutParams(pulseLp);
+        vPulseRing.setLayoutParams(new FrameLayout.LayoutParams(dp(216), dp(216), Gravity.CENTER));
         vPulseRing.setAlpha(0.32f);
         powerStage.addView(vPulseRing);
 
+        // Ring 1: Outer orbital HUD arc (CW)
         ivOrbitalRing = new ImageView(this);
         ivOrbitalRing.setImageResource(R.drawable.ic_reactor_ring);
         ivOrbitalRing.setColorFilter(ROSE, PorterDuff.Mode.SRC_IN);
-        ivOrbitalRing.setAlpha(0.45f);
-        FrameLayout.LayoutParams orbLp = new FrameLayout.LayoutParams(dp(176), dp(176), Gravity.CENTER);
-        ivOrbitalRing.setLayoutParams(orbLp);
+        ivOrbitalRing.setAlpha(0.60f);
+        ivOrbitalRing.setLayoutParams(new FrameLayout.LayoutParams(dp(208), dp(208), Gravity.CENTER));
         powerStage.addView(ivOrbitalRing);
+
+        // Ring 2: Inner counter-rotating orbital telemetry arc (CCW)
+        ivInnerOrbit = new ImageView(this);
+        ivInnerOrbit.setImageResource(R.drawable.ic_reactor_ring);
+        ivInnerOrbit.setColorFilter(CYAN, PorterDuff.Mode.SRC_IN);
+        ivInnerOrbit.setRotation(45f);
+        ivInnerOrbit.setAlpha(0.42f);
+        ivInnerOrbit.setLayoutParams(new FrameLayout.LayoutParams(dp(188), dp(188), Gravity.CENTER));
+        powerStage.addView(ivInnerOrbit);
+
+        // Ring 3: Micro-tick radar track (CW fast)
+        ivMicroRing = new ImageView(this);
+        ivMicroRing.setImageResource(R.drawable.ic_reactor_micro);
+        ivMicroRing.setColorFilter(EMERALD, PorterDuff.Mode.SRC_IN);
+        ivMicroRing.setAlpha(0.35f);
+        ivMicroRing.setLayoutParams(new FrameLayout.LayoutParams(dp(174), dp(174), Gravity.CENTER));
+        powerStage.addView(ivMicroRing);
+
+        // Ring 4: Harmonic precision bezel ring (CCW)
+        ivHarmonicRing = new ImageView(this);
+        ivHarmonicRing.setImageResource(R.drawable.ic_reactor_harmonic);
+        ivHarmonicRing.setColorFilter(CYAN, PorterDuff.Mode.SRC_IN);
+        ivHarmonicRing.setAlpha(0.38f);
+        ivHarmonicRing.setLayoutParams(new FrameLayout.LayoutParams(dp(162), dp(162), Gravity.CENTER));
+        powerStage.addView(ivHarmonicRing);
+
+        // Machined chamfered metallic outer bezel around core button
+        powerOuterBezel = new LinearLayout(this);
+        powerOuterBezel.setGravity(Gravity.CENTER);
+        powerOuterBezel.setBackground(roundedBg(Color.parseColor("#131D34"), Color.parseColor("#2A416E"), 999));
+        powerOuterBezel.setLayoutParams(new FrameLayout.LayoutParams(dp(152), dp(152), Gravity.CENTER));
 
         btnPower = new LinearLayout(this);
         btnPower.setOrientation(LinearLayout.VERTICAL);
         btnPower.setGravity(Gravity.CENTER);
         btnPower.setPadding(0, 0, 0, 0);
-        int pSize = dp(152);
-        FrameLayout.LayoutParams pLp = new FrameLayout.LayoutParams(pSize, pSize, Gravity.CENTER);
-        btnPower.setLayoutParams(pLp);
+        btnPower.setLayoutParams(new LinearLayout.LayoutParams(dp(142), dp(142)));
         btnPower.setBackgroundResource(R.drawable.bg_gamer_off);
 
         powerInnerPlate = new LinearLayout(this);
         powerInnerPlate.setGravity(Gravity.CENTER);
         powerInnerPlate.setBackground(roundedBg(Color.parseColor("#2A1524"), Color.parseColor("#6E2842"), 999));
-        LinearLayout.LayoutParams plateLp = new LinearLayout.LayoutParams(dp(68), dp(68));
+        LinearLayout.LayoutParams plateLp = new LinearLayout.LayoutParams(dp(62), dp(62));
         plateLp.gravity = Gravity.CENTER_HORIZONTAL;
         powerInnerPlate.setLayoutParams(plateLp);
 
@@ -426,7 +471,7 @@ public class MainActivity extends Activity {
         ivKey.setImageResource(R.drawable.ic_power_core);
         ivKey.setScaleType(ImageView.ScaleType.FIT_CENTER);
         ivKey.setColorFilter(ROSE, PorterDuff.Mode.SRC_IN);
-        ivKey.setLayoutParams(new LinearLayout.LayoutParams(dp(38), dp(38)));
+        ivKey.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(34)));
         powerInnerPlate.addView(ivKey);
         btnPower.addView(powerInnerPlate);
 
@@ -460,7 +505,8 @@ public class MainActivity extends Activity {
                 toggleProtection();
             }
         });
-        powerStage.addView(btnPower);
+        powerOuterBezel.addView(btnPower);
+        powerStage.addView(powerOuterBezel);
         hero.addView(powerStage);
 
         tvState = new TextView(this);
@@ -477,8 +523,75 @@ public class MainActivity extends Activity {
         tvSubState.setTextSize(12);
         tvSubState.setTextColor(TEXT_MUTED);
         tvSubState.setGravity(Gravity.CENTER);
-        tvSubState.setPadding(0, 0, 0, dp(9));
+        tvSubState.setPadding(0, 0, 0, dp(10));
         hero.addView(tvSubState);
+
+        // Quick Network Coverage Selector right inside Protection (synced with Filtros Spinner)
+        LinearLayout scopeQuickRow = new LinearLayout(this);
+        scopeQuickRow.setOrientation(LinearLayout.HORIZONTAL);
+        scopeQuickRow.setWeightSum(3);
+        LinearLayout.LayoutParams sqLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sqLp.setMargins(0, 0, 0, dp(9));
+        scopeQuickRow.setLayoutParams(sqLp);
+
+        String[] scopeLabels = { "Wi-Fi + Datos", "Solo Wi-Fi", "Datos 4G/5G" };
+        for (int i = 0; i < 3; i++) {
+            final int sIdx = i;
+            TextView sb = new TextView(this);
+            sb.setText(scopeLabels[i]);
+            sb.setTextSize(10.5f);
+            sb.setTypeface(null, Typeface.BOLD);
+            sb.setGravity(Gravity.CENTER);
+            sb.setPadding(dp(4), dp(7), dp(4), dp(7));
+            LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i < 2) sblp.setMargins(0, 0, dp(6), 0);
+            sb.setLayoutParams(sblp);
+            sb.setOnClickListener(v -> applyNetworkScope(sIdx, true));
+            scopeButtons[i] = sb;
+            scopeQuickRow.addView(sb);
+        }
+        hero.addView(scopeQuickRow);
+
+        // Anti-desconexión 24/7 + Refrescar túnel strip
+        LinearLayout guardRow = new LinearLayout(this);
+        guardRow.setOrientation(LinearLayout.HORIZONTAL);
+        guardRow.setWeightSum(2);
+        LinearLayout.LayoutParams grLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        grLp.setMargins(0, 0, 0, dp(9));
+        guardRow.setLayoutParams(grLp);
+
+        btnAntiDisconnect = new LinearLayout(this);
+        btnAntiDisconnect.setOrientation(LinearLayout.HORIZONTAL);
+        btnAntiDisconnect.setGravity(Gravity.CENTER);
+        btnAntiDisconnect.setPadding(dp(8), dp(7), dp(8), dp(7));
+        LinearLayout.LayoutParams adLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        adLp.setMargins(0, 0, dp(6), 0);
+        btnAntiDisconnect.setLayoutParams(adLp);
+
+        tvAntiDisconnect = new TextView(this);
+        tvAntiDisconnect.setText("Anti-desconexión 24/7");
+        tvAntiDisconnect.setTextSize(10.5f);
+        tvAntiDisconnect.setTypeface(null, Typeface.BOLD);
+        tvAntiDisconnect.setSingleLine(true);
+        btnAntiDisconnect.addView(tvAntiDisconnect);
+        btnAntiDisconnect.setOnClickListener(v -> toggleAntiDisconnect());
+        guardRow.addView(btnAntiDisconnect);
+
+        LinearLayout btnRefreshTunnel = pillIconButton(R.drawable.ic_btn_radar, "Refrescar túnel",
+                BG_SURFACE_2, CYAN, v -> {
+            if (AdBlockVpnService.SERVICE_RUNNING.get()) {
+                reconnectVpn();
+                toast("Refrescando túnel sin desconectar...");
+            } else {
+                startProtection();
+            }
+        });
+        btnRefreshTunnel.setPadding(dp(8), dp(7), dp(8), dp(7));
+        btnRefreshTunnel.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        guardRow.addView(btnRefreshTunnel);
+        hero.addView(guardRow);
 
         hero.addView(divider());
 
@@ -492,6 +605,16 @@ public class MainActivity extends Activity {
         tvHeroQuic = miniTag(heroStrip, "QUIC / DoH");
         tvHeroSni = miniTag(heroStrip, "Filtro SNI");
         hero.addView(heroStrip);
+
+        LinearLayout heroStrip2 = new LinearLayout(this);
+        heroStrip2.setOrientation(LinearLayout.HORIZONTAL);
+        heroStrip2.setWeightSum(2);
+        heroStrip2.setPadding(0, dp(5), 0, 0);
+        heroStrip2.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        tvHeroVideo = miniTag(heroStrip2, "Video-Ads: ON");
+        tvHeroHonor = miniTag(heroStrip2, "HONOR Telemetría: OFF");
+        hero.addView(heroStrip2);
 
         root.addView(hero);
 
@@ -541,7 +664,7 @@ public class MainActivity extends Activity {
 
         tvAds = metricCard(metrics, R.drawable.ic_nav_shield, "0", "Bloqueados", EMERALD, true, v -> selectTab(1));
         tvQueries = metricCard(metrics, R.drawable.ic_nav_activity, "0", "Consultas", CYAN, true, v -> selectTab(1));
-        tvListCount = metricCard(metrics, R.drawable.ic_perm_data, "76k", "Dominios", INDIGO, false, v -> selectTab(2));
+        tvListCount = metricCard(metrics, R.drawable.ic_perm_data, "204k", "Dominios", INDIGO, false, v -> selectTab(2));
         root.addView(metrics);
 
         LinearLayout lastCard = cardBox(15, 10);
@@ -566,6 +689,9 @@ public class MainActivity extends Activity {
         tvRowQuic = kvRowIcon(tunnelCard, R.drawable.ic_row_quic, AMBER, "QUIC cortados (443/8443)", "0");
         tunnelCard.addView(divider());
         tvRowDns = kvRowIcon(tunnelCard, R.drawable.ic_row_dns, INDIGO, "Servidor DNS", "Control D + OISD");
+        tunnelCard.addView(spaceV(8));
+        tunnelCard.addView(pillIconButton(R.drawable.ic_trash, "Reiniciar contadores",
+                BG_DARK, TEXT_MUTED, v -> resetSessionStats()));
         root.addView(tunnelCard);
 
         LinearLayout quick = new LinearLayout(this);
@@ -682,6 +808,47 @@ public class MainActivity extends Activity {
         headerCard.addView(searchBox);
         root.addView(headerCard);
 
+        LinearLayout ratioCard = cardBox(15, 11);
+        LinearLayout ratioHead = new LinearLayout(this);
+        ratioHead.setOrientation(LinearLayout.HORIZONTAL);
+        ratioHead.setGravity(Gravity.CENTER_VERTICAL);
+        ratioHead.setPadding(0, 0, 0, dp(6));
+
+        tvRatioDetail = new TextView(this);
+        tvRatioDetail.setText("Bloqueados vs. Permitidos (0/0)");
+        tvRatioDetail.setTextSize(11);
+        tvRatioDetail.setTypeface(null, Typeface.BOLD);
+        tvRatioDetail.setTextColor(TEXT_MUTED);
+        tvRatioDetail.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ratioHead.addView(tvRatioDetail);
+
+        tvRatioPct = new TextView(this);
+        tvRatioPct.setText("0% bloqueado");
+        tvRatioPct.setTextSize(11);
+        tvRatioPct.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        tvRatioPct.setTextColor(ROSE);
+        ratioHead.addView(tvRatioPct);
+        ratioCard.addView(ratioHead);
+
+        LinearLayout ratioBarWrap = new LinearLayout(this);
+        ratioBarWrap.setOrientation(LinearLayout.HORIZONTAL);
+        ratioBarWrap.setBackground(roundedBg(BG_DARK, BORDER_SUBTLE, 999));
+        ratioBarWrap.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(8)));
+
+        vRatioBlocked = new View(this);
+        vRatioBlocked.setBackgroundColor(ROSE);
+        vRatioBlocked.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 50f));
+        ratioBarWrap.addView(vRatioBlocked);
+
+        vRatioAllowed = new View(this);
+        vRatioAllowed.setBackgroundColor(EMERALD);
+        vRatioAllowed.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 50f));
+        ratioBarWrap.addView(vRatioAllowed);
+
+        ratioCard.addView(ratioBarWrap);
+        root.addView(ratioCard);
+
         LinearLayout listCard = cardBox(12, 8);
         boxHistory = new LinearLayout(this);
         boxHistory.setOrientation(LinearLayout.VERTICAL);
@@ -749,7 +916,7 @@ public class MainActivity extends Activity {
         spScope.setAdapter(scopeAdapter);
         scopeCard.addView(spScope);
         TextView scopeNote = new TextView(this);
-        scopeNote.setText("Filtrado simultáneo en Wi-Fi y 4G/5G. Escudo IPv6 y DNS cifrado de respaldo.");
+        scopeNote.setText("Filtrado simultáneo en Wi-Fi y 4G/5G. Reconexión en caliente sin perder la llave VPN.");
         scopeNote.setTextSize(11);
         scopeNote.setTextColor(TEXT_MUTED);
         scopeNote.setPadding(0, dp(7), 0, 0);
@@ -798,26 +965,27 @@ public class MainActivity extends Activity {
         ImageView chevron = new ImageView(this);
         chevron.setImageResource(R.drawable.ic_chevron_down);
         chevron.setColorFilter(CYAN, PorterDuff.Mode.SRC_IN);
-        chevron.setLayoutParams(new LinearLayout.LayoutParams(dp(18), dp(18)));
+        chevron.setLayoutParams(new LinearLayout.LayoutParams(dp(16), dp(16)));
         spBox.addView(chevron);
         dnsCard.addView(spBox);
 
         tvDnsNote = new TextView(this);
-        tvDnsNote.setText("Lista OISD Full: bloquea anuncios sin frenar juegos");
         tvDnsNote.setTextSize(11);
         tvDnsNote.setTextColor(TEXT_MUTED);
         tvDnsNote.setPadding(0, dp(7), 0, 0);
         dnsCard.addView(tvDnsNote);
-
         root.addView(dnsCard);
 
-        LinearLayout swCard = cardBox(15, 10);
-        swCard.addView(cardTitleIcon(R.drawable.ic_nav_filters, CYAN, "CAPAS DE BLOQUEO AVANZADO"));
-        swCard.addView(switchRow(R.drawable.ic_nav_shield, "Bloqueo total de anuncios (de todo)", "Juegos, video/YouTube, banners, popups, píxeles y telemetría", 0));
+        LinearLayout swCard = cardBox(15, 6);
+        swCard.addView(switchRow(R.drawable.ic_power_shield, "Bloqueo total de anuncios", "Bloquea banners, video-ads, popups, SDKs y rastreadores", 0));
         swCard.addView(divider());
-        swCard.addView(switchRow(R.drawable.ic_nav_shield, "Inspección SNI + HTTP", "Analiza conexiones de juegos sin descifrar datos privados", 1));
+        swCard.addView(switchRow(R.drawable.ic_video_ads, "Bloquear anuncios de video", "Corta pre-roll IMA, Teads, SpotX y servidores de video-ads", 6));
         swCard.addView(divider());
-        swCard.addView(switchRow(R.drawable.ic_nav_filters, "Bloquear red publicitaria de Meta", "Filtra anuncios sin afectar WhatsApp ni Instagram", 2));
+        swCard.addView(switchRow(R.drawable.ic_honor_shield, "Cortar telemetría HONOR / MagicOS", "Bloquea métricas OEM en HONOR, Huawei, Xiaomi y Oppo", 7));
+        swCard.addView(divider());
+        swCard.addView(switchRow(R.drawable.ic_nav_shield, "Filtro profundo HTTPS (SNI)", "Corta anuncios que esquivan el DNS en juegos y apps", 1));
+        swCard.addView(divider());
+        swCard.addView(switchRow(R.drawable.ic_row_doh, "Excluir WhatsApp / Instagram", "Evita fallos en llamadas y mensajes de Meta", 2));
         swCard.addView(divider());
         swCard.addView(switchRow(R.drawable.ic_nav_activity, "Cortar QUIC (UDP 443 y 8443)", "Evita que Chrome/WebView/ads esquiven el filtro TCP", 3));
         swCard.addView(divider());
@@ -911,6 +1079,60 @@ public class MainActivity extends Activity {
         boxPerms.setOrientation(LinearLayout.VERTICAL);
         listCard.addView(boxPerms);
         root.addView(listCard);
+
+        // HONOR / MagicOS Interactive Anti-Kill Checklist Card (v6.5)
+        LinearLayout honorCard = cardBox(15, 13);
+        honorCard.addView(cardTitleIcon(R.drawable.ic_honor_shield, AMBER, "CHECKLIST HONOR / MAGICOS ANTI-DESCONEXIÓN"));
+        String[] honorSteps = {
+                "1. Batería > Inicio de aplicaciones: Gestionar manualmente (activa las 3 opciones)",
+                "2. Red móvil > VPN: Activa 'VPN siempre activa'",
+                "3. Ajustes > Más conexiones > DNS privado: Déjalo en Desactivado"
+        };
+        for (int idx = 0; idx < honorSteps.length; idx++) {
+            final String prefKey = "honor_step_" + (idx + 1);
+            final boolean checked = prefs.getBoolean(prefKey, false);
+            LinearLayout stepRow = new LinearLayout(this);
+            stepRow.setOrientation(LinearLayout.HORIZONTAL);
+            stepRow.setGravity(Gravity.CENTER_VERTICAL);
+            stepRow.setBackground(roundedBg(
+                    checked ? Color.parseColor("#0D291E") : BG_DARK,
+                    checked ? Color.parseColor("#1D6B4B") : BORDER_SUBTLE, 11));
+            stepRow.setPadding(dp(10), dp(9), dp(10), dp(9));
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            slp.setMargins(0, 0, 0, dp(7));
+            stepRow.setLayoutParams(slp);
+
+            ImageView stIc = new ImageView(this);
+            stIc.setImageResource(checked ? R.drawable.ic_check_small : R.drawable.ic_perm_battery);
+            stIc.setColorFilter(checked ? EMERALD : AMBER, PorterDuff.Mode.SRC_IN);
+            LinearLayout.LayoutParams silp = new LinearLayout.LayoutParams(dp(15), dp(15));
+            silp.setMargins(0, 0, dp(8), 0);
+            stIc.setLayoutParams(silp);
+            stepRow.addView(stIc);
+
+            TextView stTx = new TextView(this);
+            stTx.setText(honorSteps[idx]);
+            stTx.setTextSize(11.5f);
+            stTx.setTextColor(checked ? EMERALD : TEXT_PRIMARY);
+            stTx.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            stepRow.addView(stTx);
+
+            stepRow.setOnClickListener(v -> {
+                boolean next = !prefs.getBoolean(prefKey, false);
+                prefs.edit().putBoolean(prefKey, next).apply();
+                stIc.setImageResource(next ? R.drawable.ic_check_small : R.drawable.ic_perm_battery);
+                stIc.setColorFilter(next ? EMERALD : AMBER, PorterDuff.Mode.SRC_IN);
+                stTx.setTextColor(next ? EMERALD : TEXT_PRIMARY);
+                stepRow.setBackground(roundedBg(
+                        next ? Color.parseColor("#0D291E") : BG_DARK,
+                        next ? Color.parseColor("#1D6B4B") : BORDER_SUBTLE, 11));
+            });
+            honorCard.addView(stepRow);
+        }
+        honorCard.addView(pillIconButton(R.drawable.ic_perm_battery, "Abrir ajustes de batería / app",
+                AMBER, BG_DARK, v -> openBatteryOptimizationList()));
+        root.addView(honorCard);
 
         LinearLayout cacheCard = cardBox(15, 13);
         cacheCard.addView(cardTitleIcon(R.drawable.ic_settings_gear, CYAN, "LIMPIAR CACHÉ DE ANUNCIOS EN JUEGOS"));
@@ -1149,36 +1371,35 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(6), 0, dp(6));
+        row.setPadding(0, dp(8), 0, dp(8));
 
-        LinearLayout iconWrap = new LinearLayout(this);
-        iconWrap.setGravity(Gravity.CENTER);
-        iconWrap.setBackground(roundedBg(Color.parseColor("#0D192E"), BORDER_SUBTLE, 8));
-        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(dp(26), dp(26));
-        wlp.setMargins(0, 0, dp(9), 0);
-        iconWrap.setLayoutParams(wlp);
+        LinearLayout iw = new LinearLayout(this);
+        iw.setGravity(Gravity.CENTER);
+        int softBg = Color.argb(28, Color.red(iconTint), Color.green(iconTint), Color.blue(iconTint));
+        int softBd = Color.argb(72, Color.red(iconTint), Color.green(iconTint), Color.blue(iconTint));
+        iw.setBackground(roundedBg(softBg, softBd, 8));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(26), dp(26));
+        ilp.setMargins(0, 0, dp(9), 0);
+        iw.setLayoutParams(ilp);
 
         ImageView ic = new ImageView(this);
         ic.setImageResource(iconRes);
         ic.setColorFilter(iconTint, PorterDuff.Mode.SRC_IN);
         ic.setLayoutParams(new LinearLayout.LayoutParams(dp(15), dp(15)));
-        iconWrap.addView(ic);
-        row.addView(iconWrap);
+        iw.addView(ic);
+        row.addView(iw);
 
-        TextView k = new TextView(this);
-        k.setText(label);
-        k.setTextSize(12);
-        k.setTextColor(TEXT_MUTED);
-        k.setSingleLine(true);
-        k.setEllipsize(TextUtils.TruncateAt.END);
-        k.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        k.setPadding(0, 0, dp(8), 0);
-        row.addView(k);
+        TextView l = new TextView(this);
+        l.setText(label);
+        l.setTextSize(12);
+        l.setTextColor(TEXT_MUTED);
+        l.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(l);
 
         TextView v = new TextView(this);
         v.setText(value);
         v.setTextSize(12);
-        v.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        v.setTypeface(null, Typeface.BOLD);
         v.setTextColor(TEXT_PRIMARY);
         v.setSingleLine(true);
         v.setEllipsize(TextUtils.TruncateAt.END);
@@ -1219,7 +1440,7 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.HORIZONTAL);
         box.setGravity(Gravity.CENTER);
-        box.setBackground(roundedBg(bgColor, bgColor, 12));
+        box.setBackground(roundedBg(bgColor, BORDER_SUBTLE, 12));
         box.setPadding(dp(12), dp(11), dp(12), dp(11));
 
         ImageView ic = new ImageView(this);
@@ -1297,7 +1518,9 @@ public class MainActivity extends Activity {
         else if (which == 2) swMeta = s;
         else if (which == 3) swQuic = s;
         else if (which == 4) swDot = s;
-        else swNotify = s;
+        else if (which == 5) swNotify = s;
+        else if (which == 6) swVideoAds = s;
+        else swHonorTelemetry = s;
 
         final int w = which;
         s.setOnCheckedChangeListener((b, v) -> {
@@ -1308,12 +1531,16 @@ public class MainActivity extends Activity {
             else if (w == 2) e.putBoolean(Blocklist.KEY_META_BLOCK, v);
             else if (w == 3) e.putBoolean(Blocklist.KEY_BLOCK_QUIC, v);
             else if (w == 4) e.putBoolean(Blocklist.KEY_BLOCK_DOT, v);
-            else {
+            else if (w == 5) {
                 e.putBoolean(Blocklist.KEY_NOTIFY_BLOCKS, v);
                 if (v && !areNotificationsReallyEnabled()) activateNotificationsFromAndroid();
-            }
+            } else if (w == 6) e.putBoolean(Blocklist.KEY_VIDEO_BLOCK, v);
+            else e.putBoolean(Blocklist.KEY_HONOR_TELEMETRY, v);
             e.apply();
-            if (AdBlockVpnService.SERVICE_RUNNING.get()) restartVpn();
+            if (AdBlockVpnService.SERVICE_RUNNING.get()) {
+                if (w == 1 || w == 2) reconnectVpn();
+                else reloadRules();
+            }
         });
         return row;
     }
@@ -1350,6 +1577,55 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void styleScopeQuickButtons(int scope) {
+        for (int i = 0; i < 3; i++) {
+            if (scopeButtons[i] == null) continue;
+            boolean sel = (i == scope);
+            scopeButtons[i].setBackground(roundedBg(
+                    sel ? Color.parseColor("#0D2F3B") : BG_DARK,
+                    sel ? CYAN : BORDER_SUBTLE, 10));
+            scopeButtons[i].setTextColor(sel ? CYAN : TEXT_MUTED);
+        }
+    }
+
+    private void styleAntiDisconnectButton() {
+        if (btnAntiDisconnect == null || tvAntiDisconnect == null) return;
+        boolean on = prefs.getBoolean(Blocklist.KEY_ANTI_DISCONNECT, true);
+        btnAntiDisconnect.setBackground(roundedBg(
+                on ? Color.parseColor("#0D291E") : BG_SURFACE_2,
+                on ? Color.parseColor("#1D6B4B") : BORDER_SUBTLE, 12));
+        tvAntiDisconnect.setText(on ? "Anti-desconexión 24/7: ON" : "Anti-desconexión: OFF");
+        tvAntiDisconnect.setTextColor(on ? EMERALD : TEXT_MUTED);
+    }
+
+    private void toggleAntiDisconnect() {
+        boolean next = !prefs.getBoolean(Blocklist.KEY_ANTI_DISCONNECT, true);
+        prefs.edit().putBoolean(Blocklist.KEY_ANTI_DISCONNECT, next).apply();
+        styleAntiDisconnectButton();
+        if (AdBlockVpnService.SERVICE_RUNNING.get()) reloadRules();
+        toast(next ? "Anti-desconexión 24/7 activada (WakeLock)" : "Anti-desconexión desactivada");
+    }
+
+    private void applyNetworkScope(int pos, boolean userInitiated) {
+        if (pos < 0 || pos > 2) pos = 0;
+        int cur = prefs.getInt(Blocklist.KEY_NETWORK_SCOPE, 0);
+        styleScopeQuickButtons(pos);
+        if (spScope != null && spScope.getSelectedItemPosition() != pos) {
+            boolean prevLoading = loadingPrefs;
+            loadingPrefs = true;
+            spScope.setSelection(pos);
+            loadingPrefs = prevLoading;
+        }
+        if (pos != cur) {
+            prefs.edit().putInt(Blocklist.KEY_NETWORK_SCOPE, pos).apply();
+            if (AdBlockVpnService.SERVICE_RUNNING.get()) reconnectVpn();
+            if (userInitiated) {
+                String[] names = { "Wi-Fi + Datos", "Solo Wi-Fi", "Datos 4G/5G" };
+                toast("Cobertura: " + names[pos]);
+            }
+        }
+    }
+
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
@@ -1379,6 +1655,8 @@ public class MainActivity extends Activity {
     private void loadPrefs() {
         loadingPrefs = true;
         swBlockAll.setChecked(prefs.getBoolean(Blocklist.KEY_BLOCK_ALL, true));
+        swVideoAds.setChecked(prefs.getBoolean(Blocklist.KEY_VIDEO_BLOCK, true));
+        swHonorTelemetry.setChecked(prefs.getBoolean(Blocklist.KEY_HONOR_TELEMETRY, true));
         swSni.setChecked(prefs.getBoolean(Blocklist.KEY_SNI_MODE, true));
         swMeta.setChecked(prefs.getBoolean(Blocklist.KEY_META_BLOCK, true));
         swQuic.setChecked(prefs.getBoolean(Blocklist.KEY_BLOCK_QUIC, true));
@@ -1390,7 +1668,12 @@ public class MainActivity extends Activity {
         if (prov < 0 || prov >= DnsProviders.ALL.length) prov = DnsProviders.DEFAULT;
         spProvider.setSelection(prov);
         if (tvDnsNote != null) tvDnsNote.setText(DnsProviders.get(prov).note);
-        loadingPrefs = false;
+
+        int scope = prefs.getInt(Blocklist.KEY_NETWORK_SCOPE, 0);
+        if (scope < 0 || scope > 2) scope = 0;
+        spScope.setSelection(scope);
+        styleScopeQuickButtons(scope);
+        styleAntiDisconnectButton();
 
         spProvider.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> par, View v, int pos, long id) {
@@ -1399,29 +1682,27 @@ public class MainActivity extends Activity {
                 int cur = prefs.getInt(Blocklist.KEY_DNS_PROVIDER, DnsProviders.DEFAULT);
                 if (pos != cur) {
                     prefs.edit().putInt(Blocklist.KEY_DNS_PROVIDER, pos).apply();
-                    if (AdBlockVpnService.SERVICE_RUNNING.get()) restartVpn();
+                    if (AdBlockVpnService.SERVICE_RUNNING.get()) reconnectVpn();
                     toast("DNS: " + DnsProviders.get(pos).name);
                 }
             }
             @Override public void onNothingSelected(AdapterView<?> par) {}
         });
 
-        int scope = prefs.getInt(Blocklist.KEY_NETWORK_SCOPE, 0);
-        if (scope < 0 || scope > 2) scope = 0;
-        spScope.setSelection(scope);
         spScope.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> par, View v, int pos, long id) {
                 if (loadingPrefs) return;
-                prefs.edit().putInt(Blocklist.KEY_NETWORK_SCOPE, pos).apply();
-                if (AdBlockVpnService.SERVICE_RUNNING.get()) restartVpn();
-                toast("Cobertura: " + par.getItemAtPosition(pos));
+                applyNetworkScope(pos, true);
             }
             @Override public void onNothingSelected(AdapterView<?> par) {}
         });
+
+        // Liberar loadingPrefs tras el ciclo inicial del Spinner
+        handler.post(() -> loadingPrefs = false);
         tvRules.setText(Blocklist.stats(this));
     }
 
-    private void setReactorEffects(boolean pulse, long orbitDurationMs, int accentColor) {
+    private void setReactorEffects(boolean pulse, long orbitDurationMs, int accentColor, int innerColor) {
         if (vPulseRing != null) {
             vPulseRing.setBackground(roundedBg(Color.TRANSPARENT, accentColor, 999));
             if (pulse) {
@@ -1440,7 +1721,7 @@ public class MainActivity extends Activity {
         if (ivOrbitalRing != null) {
             ivOrbitalRing.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
             if (orbitDurationMs > 0) {
-                ivOrbitalRing.setAlpha(0.90f);
+                ivOrbitalRing.setAlpha(0.92f);
                 if (orbitAnim == null) {
                     orbitAnim = ObjectAnimator.ofFloat(ivOrbitalRing, "rotation", 0f, 360f);
                     orbitAnim.setInterpolator(new LinearInterpolator());
@@ -1455,12 +1736,79 @@ public class MainActivity extends Activity {
                 ivOrbitalRing.setAlpha(0.35f);
             }
         }
+        if (ivInnerOrbit != null) {
+            ivInnerOrbit.setColorFilter(innerColor, PorterDuff.Mode.SRC_IN);
+            if (orbitDurationMs > 0) {
+                ivInnerOrbit.setAlpha(0.75f);
+                long ccwDur = Math.max(2400L, (long) (orbitDurationMs * 1.35f));
+                if (innerOrbitAnim == null) {
+                    innerOrbitAnim = ObjectAnimator.ofFloat(ivInnerOrbit, "rotation", 360f, 0f);
+                    innerOrbitAnim.setInterpolator(new LinearInterpolator());
+                    innerOrbitAnim.setRepeatCount(ValueAnimator.INFINITE);
+                }
+                if (innerOrbitAnim.getDuration() != ccwDur) {
+                    innerOrbitAnim.setDuration(ccwDur);
+                }
+                if (!innerOrbitAnim.isRunning()) innerOrbitAnim.start();
+            } else {
+                if (innerOrbitAnim != null && innerOrbitAnim.isRunning()) innerOrbitAnim.cancel();
+                ivInnerOrbit.setAlpha(0.25f);
+            }
+        }
+        if (ivMicroRing != null) {
+            ivMicroRing.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
+            if (orbitDurationMs > 0) {
+                ivMicroRing.setAlpha(0.62f);
+                long fastDur = Math.max(1800L, (long) (orbitDurationMs * 0.68f));
+                if (microOrbitAnim == null) {
+                    microOrbitAnim = ObjectAnimator.ofFloat(ivMicroRing, "rotation", 0f, 360f);
+                    microOrbitAnim.setInterpolator(new LinearInterpolator());
+                    microOrbitAnim.setRepeatCount(ValueAnimator.INFINITE);
+                }
+                if (microOrbitAnim.getDuration() != fastDur) {
+                    microOrbitAnim.setDuration(fastDur);
+                }
+                if (!microOrbitAnim.isRunning()) microOrbitAnim.start();
+            } else {
+                if (microOrbitAnim != null && microOrbitAnim.isRunning()) microOrbitAnim.cancel();
+                ivMicroRing.setAlpha(0.22f);
+            }
+        }
+        if (ivHarmonicRing != null) {
+            ivHarmonicRing.setColorFilter(innerColor, PorterDuff.Mode.SRC_IN);
+            if (orbitDurationMs > 0) {
+                ivHarmonicRing.setAlpha(0.55f);
+                long harmDur = Math.max(2600L, (long) (orbitDurationMs * 1.65f));
+                if (harmonicOrbitAnim == null) {
+                    harmonicOrbitAnim = ObjectAnimator.ofFloat(ivHarmonicRing, "rotation", 360f, 0f);
+                    harmonicOrbitAnim.setInterpolator(new LinearInterpolator());
+                    harmonicOrbitAnim.setRepeatCount(ValueAnimator.INFINITE);
+                }
+                if (harmonicOrbitAnim.getDuration() != harmDur) {
+                    harmonicOrbitAnim.setDuration(harmDur);
+                }
+                if (!harmonicOrbitAnim.isRunning()) harmonicOrbitAnim.start();
+            } else {
+                if (harmonicOrbitAnim != null && harmonicOrbitAnim.isRunning()) harmonicOrbitAnim.cancel();
+                ivHarmonicRing.setAlpha(0.20f);
+            }
+        }
     }
 
     private String shortDnsName(String raw) {
         if (raw == null) return "Control D";
         int idx = raw.indexOf(" (");
         return idx > 0 ? raw.substring(0, idx) : raw;
+    }
+
+    private String formatUptime() {
+        long start = AdBlockVpnService.STARTED_AT_MS;
+        if (start <= 0L) return "00:00:00";
+        long sec = Math.max(0L, (System.currentTimeMillis() - start) / 1000L);
+        long h = sec / 3600L;
+        long m = (sec % 3600L) / 60L;
+        long s = sec % 60L;
+        return String.format("%02d:%02d:%02d", h, m, s);
     }
 
     private void refresh() {
@@ -1472,53 +1820,70 @@ public class MainActivity extends Activity {
             tvState.setTextColor(ROSE);
             tvSubState.setText("Pulsa el reactor para proteger WiFi y Datos 4G/5G");
             btnPower.setBackgroundResource(R.drawable.bg_gamer_off);
+            powerOuterBezel.setBackground(roundedBg(Color.parseColor("#181122"), Color.parseColor("#54243B"), 999));
             powerInnerPlate.setBackground(roundedBg(Color.parseColor("#2A1524"), Color.parseColor("#6E2842"), 999));
             ivKey.setColorFilter(ROSE, PorterDuff.Mode.SRC_IN);
             tvKeyLabel.setText("ACTIVAR");
             tvKeyLabel.setTextColor(TEXT_PRIMARY);
             tvKeyLabel.setBackground(roundedBg(Color.parseColor("#241222"), Color.parseColor("#61253B"), 999));
-            setReactorEffects(false, 0, ROSE);
+            setReactorEffects(false, 0, ROSE, Color.parseColor("#7A2B45"));
             ivTopKey.setColorFilter(ROSE, PorterDuff.Mode.SRC_IN);
             tvTopKey.setText("SIN LLAVE");
             tvTopKey.setTextColor(ROSE);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#24111B"), Color.parseColor("#5C2032"), 999));
+            if (tvTopUptime != null) {
+                tvTopUptime.setText("TUN0 DETENIDO · v6.5");
+                tvTopUptime.setTextColor(ROSE);
+            }
         } else if (!real) {
             if (enabledAt == 0) enabledAt = System.currentTimeMillis() - 7000;
             boolean timedOut = System.currentTimeMillis() - enabledAt > 6000;
-            tvState.setText(timedOut ? "VPN desconectada · Toca para reconectar" : "Activando llave VPN...");
+            tvState.setText(timedOut ? "VPN detenida · Toca para reconectar" : "Activando llave VPN...");
             tvState.setTextColor(AMBER);
             tvSubState.setText(timedOut
-                    ? "Si Android detuvo el túnel en segundo plano, pulsa reconectar"
+                    ? "Si HONOR/Android cerró el túnel, revisa Permisos > Batería manual"
                     : "Acepta el permiso VPN de Android si aparece en pantalla");
             btnPower.setBackgroundResource(R.drawable.bg_gamer_wait);
+            powerOuterBezel.setBackground(roundedBg(Color.parseColor("#1D1912"), Color.parseColor("#664818"), 999));
             powerInnerPlate.setBackground(roundedBg(Color.parseColor("#2B2111"), Color.parseColor("#73531C"), 999));
             ivKey.setColorFilter(AMBER, PorterDuff.Mode.SRC_IN);
             tvKeyLabel.setText(timedOut ? "RECONECTAR" : "CONECTANDO");
             tvKeyLabel.setTextColor(AMBER);
             tvKeyLabel.setBackground(roundedBg(Color.parseColor("#241B0E"), Color.parseColor("#664818"), 999));
-            setReactorEffects(!timedOut, timedOut ? 0 : 2400, AMBER);
+            setReactorEffects(!timedOut, timedOut ? 0 : 2400, AMBER, CYAN);
             ivTopKey.setColorFilter(AMBER, PorterDuff.Mode.SRC_IN);
             tvTopKey.setText(timedOut ? "RECONECTAR" : "INICIANDO");
             tvTopKey.setTextColor(AMBER);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#241B0E"), Color.parseColor("#664818"), 999));
+            if (tvTopUptime != null) {
+                tvTopUptime.setText("TUN0 SINCRONIZANDO · v6.5");
+                tvTopUptime.setTextColor(AMBER);
+            }
         } else {
             tvState.setText("Protegido · Llave VPN activa");
             tvState.setTextColor(EMERALD);
             tvSubState.setText("Bloqueando publicidad en juegos y apps (WiFi + 4G/5G)");
             btnPower.setBackgroundResource(R.drawable.bg_gamer_on);
+            powerOuterBezel.setBackground(roundedBg(Color.parseColor("#0C2029"), Color.parseColor("#1F6E5D"), 999));
             powerInnerPlate.setBackground(roundedBg(Color.parseColor("#0D3329"), Color.parseColor("#20785B"), 999));
             ivKey.setColorFilter(EMERALD, PorterDuff.Mode.SRC_IN);
             tvKeyLabel.setText("ACTIVA");
             tvKeyLabel.setTextColor(EMERALD);
             tvKeyLabel.setBackground(roundedBg(Color.parseColor("#0C2B21"), Color.parseColor("#1D6B4B"), 999));
-            setReactorEffects(true, 9000, EMERALD);
+            setReactorEffects(true, 9000, EMERALD, CYAN);
             ivTopKey.setColorFilter(EMERALD, PorterDuff.Mode.SRC_IN);
             tvTopKey.setText("LLAVE ACTIVA");
             tvTopKey.setTextColor(EMERALD);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#0D291E"), Color.parseColor("#1D6B4B"), 999));
+            if (tvTopUptime != null) {
+                tvTopUptime.setText("TUN0 EN LÍNEA · " + formatUptime() + " · v6.5");
+                tvTopUptime.setTextColor(EMERALD);
+            }
         }
 
         tvTopNet.setText(networkName());
+        styleScopeQuickButtons(prefs.getInt(Blocklist.KEY_NETWORK_SCOPE, 0));
+        styleAntiDisconnectButton();
 
         if (tvHeroNet != null) {
             tvHeroNet.setText(real ? "● Túnel activo" : "○ En espera");
@@ -1533,6 +1898,16 @@ public class MainActivity extends Activity {
             boolean s = prefs.getBoolean(Blocklist.KEY_SNI_MODE, true);
             tvHeroSni.setText(s ? "SNI activo" : "Solo DNS");
             tvHeroSni.setTextColor(s && real ? CYAN : TEXT_MUTED);
+        }
+        if (tvHeroVideo != null) {
+            boolean vid = prefs.getBoolean(Blocklist.KEY_VIDEO_BLOCK, true);
+            tvHeroVideo.setText(vid ? "Video-Ads: bloqueados" : "Video-Ads: libres");
+            tvHeroVideo.setTextColor(vid && real ? EMERALD : TEXT_MUTED);
+        }
+        if (tvHeroHonor != null) {
+            boolean hon = prefs.getBoolean(Blocklist.KEY_HONOR_TELEMETRY, true);
+            tvHeroHonor.setText(hon ? "HONOR telemetría: cortada" : "HONOR telemetría: libre");
+            tvHeroHonor.setTextColor(hon && real ? CYAN : TEXT_MUTED);
         }
 
         int blocked = AdBlockVpnService.DNS_BLOCKED.get() + AdBlockVpnService.SNI_BLOCKED.get();
@@ -1588,6 +1963,21 @@ public class MainActivity extends Activity {
         if (filterPills[0] != null) filterPills[0].setText("Todos (" + cAll + ")");
         if (filterPills[1] != null) filterPills[1].setText("Bloqueados (" + cBlk + ")");
         if (filterPills[2] != null) filterPills[2].setText("Permitidos (" + cAllow + ")");
+
+        int blockPct = cAll > 0 ? Math.round((cBlk * 100f) / cAll) : 0;
+        if (tvRatioDetail != null) {
+            tvRatioDetail.setText("Bloqueados (" + cBlk + ") vs. Permitidos (" + cAllow + ")");
+        }
+        if (tvRatioPct != null) {
+            tvRatioPct.setText(blockPct + "% bloqueado");
+        }
+        if (vRatioBlocked != null && vRatioAllowed != null) {
+            float blkW = cAll > 0 ? Math.max(0f, cBlk) : 50f;
+            float allowW = cAll > 0 ? Math.max(0f, cAllow) : 50f;
+            if (blkW == 0f && allowW == 0f) { blkW = 1f; allowW = 1f; }
+            vRatioBlocked.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, blkW));
+            vRatioAllowed.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, allowW));
+        }
 
         boxHistory.removeAllViews();
         if (list.isEmpty()) {
@@ -1691,7 +2081,8 @@ public class MainActivity extends Activity {
     private void sendServiceAction(String action) {
         Intent i = new Intent(this, AdBlockVpnService.class).setAction(action);
         try {
-            if (AdBlockVpnService.ACTION_START.equals(action)
+            if ((AdBlockVpnService.ACTION_START.equals(action)
+                    || AdBlockVpnService.ACTION_RECONNECT.equals(action))
                     && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 startForegroundService(i);
             } else {
@@ -1731,13 +2122,26 @@ public class MainActivity extends Activity {
         sendServiceAction(AdBlockVpnService.ACTION_STOP);
     }
 
-    private void restartVpn() {
-        stopProtection();
-        handler.postDelayed(this::startProtection, 600);
+    /** Reconexión en caliente sin perder KEY_ENABLED ni soltar la llave VPN. */
+    private void reconnectVpn() {
+        if (VpnService.prepare(this) != null) {
+            startProtection();
+            return;
+        }
+        prefs.edit().putBoolean(Blocklist.KEY_ENABLED, true).apply();
+        enabledAt = System.currentTimeMillis();
+        sendServiceAction(AdBlockVpnService.ACTION_RECONNECT);
     }
 
     private void reloadRules() {
         sendServiceAction(AdBlockVpnService.ACTION_RELOAD);
+    }
+
+    private void resetSessionStats() {
+        TrafficLog.clear();
+        sendServiceAction(AdBlockVpnService.ACTION_RESET_STATS);
+        refresh();
+        toast("Contadores de sesión reiniciados");
     }
 
     private void saveAndApply() {
@@ -1785,7 +2189,7 @@ public class MainActivity extends Activity {
         boxPerms.addView(divider());
         addPermRow(R.drawable.ic_perm_notif, "Notificaciones Android", "Avisos en vivo al bloquear publicidad", notif, v -> activateNotificationsFromAndroid());
         boxPerms.addView(divider());
-        addPermRow(R.drawable.ic_perm_battery, "Batería sin restricciones", "Evita que Android cierre el bloqueo en juegos", batt, v -> requestBattery());
+        addPermRow(R.drawable.ic_perm_battery, "Batería sin restricciones", "Evita que HONOR/Android cierre el bloqueo", batt, v -> requestBattery());
         boxPerms.addView(divider());
         addPermRow(R.drawable.ic_perm_data, "Datos 4G/5G sin restricción", "Mantiene el filtro activo en datos móviles", dataOk, v -> requestUnrestrictedData());
         boxPerms.addView(divider());
@@ -1922,8 +2326,8 @@ public class MainActivity extends Activity {
                     ? new Notification.Builder(this, chId)
                     : new Notification.Builder(this);
             b.setSmallIcon(R.drawable.ic_stat_shield)
-                    .setContentTitle("Adblock Gamer Pro v6.2")
-                    .setContentText("Notificaciones funcionando correctamente")
+                    .setContentTitle("Adblock Gamer Pro v6.5")
+                    .setContentText("Notificaciones Cyber-Reactor funcionando correctamente")
                     .setContentIntent(pi)
                     .setAutoCancel(true);
             nm.notify(2002, b.build());
@@ -1938,7 +2342,15 @@ public class MainActivity extends Activity {
             Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
             i.setData(Uri.parse("package:" + getPackageName()));
             startActivity(i);
-        } catch (Exception e) { toast("No se pudo abrir el ajuste de batería"); }
+        } catch (Exception e) { openBatteryOptimizationList(); }
+    }
+
+    private void openBatteryOptimizationList() {
+        try {
+            startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+        } catch (Exception e) {
+            openPackage(getPackageName());
+        }
     }
 
     private void requestUnrestrictedData() {

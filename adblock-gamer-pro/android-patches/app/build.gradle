@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.bloqueador.anuncios'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.bloqueador.anuncios'
+        minSdk 24
+        targetSdk 34
+        versionCode 19
+        versionName '6.4'
+    }
+
+    // Keystore fijo para que las actualizaciones se instalen encima de versiones anteriores
+    // con el mismo nombre de paquete (com.bloqueador.anuncios).
+    signingConfigs {
+        release {
+            storeFile file('keystore/adblock-gamer-pro.jks')
+            storePassword project.findProperty('KEYSTORE_PASSWORD') ?: 'AdblockGamerPro2026'
+            keyAlias 'adblockgamerpro'
+            keyPassword project.findProperty('KEY_PASSWORD') ?: 'AdblockGamerPro2026'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.release
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

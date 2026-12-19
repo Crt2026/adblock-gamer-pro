@@ -2,31 +2,35 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="oval">
-            <solid android:color="#1AFFC247" />
+            <solid android:color="#1EFFC247" />
         </shape>
     </item>
     <item android:top="4dp" android:bottom="4dp" android:left="4dp" android:right="4dp">
         <shape android:shape="oval">
-            <solid android:color="#241C11" />
-            <stroke android:width="1.5dp" android:color="#4DFF9F1C" />
+            <solid android:color="#231B11" />
+            <stroke android:width="1.5dp" android:color="#55FF9F1C" />
         </shape>
     </item>
-    <item android:top="9dp" android:bottom="9dp" android:left="9dp" android:right="9dp">
+    <item android:top="8dp" android:bottom="8dp" android:left="8dp" android:right="8dp">
         <shape android:shape="oval">
-            <gradient android:startColor="#352512" android:centerColor="#1C1919" android:endColor="#0D1524" android:angle="135" />
+            <gradient
+                android:startColor="#382713"
+                android:centerColor="#1D1919"
+                android:endColor="#0D1423"
+                android:angle="135" />
             <stroke android:width="3dp" android:color="#FFC247" />
         </shape>
     </item>
-    <item android:top="14dp" android:bottom="14dp" android:left="14dp" android:right="14dp">
+    <item android:top="13dp" android:bottom="13dp" android:left="13dp" android:right="13dp">
         <shape android:shape="oval">
             <solid android:color="#00000000" />
-            <stroke android:width="1dp" android:color="#30FFFFFF" />
+            <stroke android:width="1dp" android:color="#34FFFFFF" />
         </shape>
     </item>
-    <item android:top="18dp" android:bottom="18dp" android:left="18dp" android:right="18dp">
+    <item android:top="17dp" android:bottom="17dp" android:left="17dp" android:right="17dp">
         <shape android:shape="oval">
             <solid android:color="#00000000" />
-            <stroke android:width="1dp" android:color="#35FFC247" />
+            <stroke android:width="1dp" android:color="#40FFC247" />
         </shape>
     </item>
 </layer-list>
