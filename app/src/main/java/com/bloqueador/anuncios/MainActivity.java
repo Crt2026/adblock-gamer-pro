@@ -50,7 +50,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Interfaz nativa Cyber-Reactor v6.5 sincronizada con la Web App. */
+/** Interfaz nativa Cyber-Reactor v7.0 (2027) sincronizada con la Web App y 24 DNS. */
 public class MainActivity extends Activity {
 
     private static final int REQ_VPN = 42;
@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
     private final TextView[] navLabels = new TextView[4];
     private int activeTab = 0;
 
-    // Header & Protection tab (Cyber-Reactor v6.5 — 4-ring HUD)
+    // Header & Protection tab (Cyber-Reactor v7.0 — 4-ring HUD)
     private TextView tvTopNet, tvTopKey, tvTopUptime;
     private LinearLayout topKeyBox, btnPower, powerOuterBezel, powerInnerPlate, alertBanner;
     private View vPulseRing;
@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
     private View vRatioBlocked, vRatioAllowed;
 
     // Filters tab
-    private Switch swBlockAll, swSni, swMeta, swQuic, swDot, swNotify, swVideoAds, swHonorTelemetry;
+    private Switch swBlockAll, swSni, swMeta, swQuic, swDot, swNotify, swVideoAds, swHonorTelemetry, swBatterySaver;
     private Spinner spScope;
     private Spinner spProvider;
     private EditText etBlock, etAllow;
@@ -331,7 +331,7 @@ public class MainActivity extends Activity {
         titleRow.addView(brand);
 
         TextView ver = new TextView(this);
-        ver.setText("· v6.5");
+        ver.setText("· v7.0");
         ver.setTextSize(12);
         ver.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         ver.setTextColor(CYAN);
@@ -383,7 +383,7 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    // --------------------------------------------------------- TAB 1: PROTECCIÓN (CYBER-REACTOR v6.5)
+    // --------------------------------------------------------- TAB 1: PROTECCIÓN (CYBER-REACTOR v7.0)
 
     private LinearLayout buildProtectionTab() {
         LinearLayout root = tabContainer();
@@ -391,16 +391,16 @@ public class MainActivity extends Activity {
         LinearLayout hero = cardBox(16, 13);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        // Clean unboxed live TUN0 telemetry line matching Web v6.5
+        // Clean unboxed live TUN0 telemetry line matching Web v7.0
         tvTopUptime = new TextView(this);
-        tvTopUptime.setText("TUN0 · EN ESPERA · v6.5");
+        tvTopUptime.setText("TUN0 · EN ESPERA · v7.0");
         tvTopUptime.setTextSize(10.5f);
         tvTopUptime.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         tvTopUptime.setTextColor(TEXT_MUTED);
         tvTopUptime.setPadding(0, dp(2), 0, dp(6));
         hero.addView(tvTopUptime);
 
-        // 4-Ring Cyber-Reactor v6.5 Stage
+        // 4-Ring Cyber-Reactor v7.0 Stage
         FrameLayout powerStage = new FrameLayout(this);
         int stageSize = dp(222);
         LinearLayout.LayoutParams stageLp = new LinearLayout.LayoutParams(stageSize, stageSize);
@@ -992,6 +992,8 @@ public class MainActivity extends Activity {
         swCard.addView(switchRow(R.drawable.ic_perm_vpn, "Cortar DoT / DoH evasivo", "Impide que los SDKs usen DNS privado 1.1.1.1 / 8.8.8.8", 4));
         swCard.addView(divider());
         swCard.addView(switchRow(R.drawable.ic_perm_notif, "Notificar anuncios bloqueados", "Muestra aviso en Android al cortar publicidad", 5));
+        swCard.addView(divider());
+        swCard.addView(switchRow(R.drawable.ic_perm_battery, "Modo ahorro de batería", "Libera WakeLock en reposo y espacia sondeos para durar más", 8));
         root.addView(swCard);
 
         LinearLayout listCard = cardBox(15, 13);
@@ -1080,7 +1082,7 @@ public class MainActivity extends Activity {
         listCard.addView(boxPerms);
         root.addView(listCard);
 
-        // HONOR / MagicOS Interactive Anti-Kill Checklist Card (v6.5)
+        // HONOR / MagicOS Interactive Anti-Kill Checklist Card (v7.0)
         LinearLayout honorCard = cardBox(15, 13);
         honorCard.addView(cardTitleIcon(R.drawable.ic_honor_shield, AMBER, "CHECKLIST HONOR / MAGICOS ANTI-DESCONEXIÓN"));
         String[] honorSteps = {
@@ -1520,7 +1522,8 @@ public class MainActivity extends Activity {
         else if (which == 4) swDot = s;
         else if (which == 5) swNotify = s;
         else if (which == 6) swVideoAds = s;
-        else swHonorTelemetry = s;
+        else if (which == 7) swHonorTelemetry = s;
+        else swBatterySaver = s;
 
         final int w = which;
         s.setOnCheckedChangeListener((b, v) -> {
@@ -1535,8 +1538,13 @@ public class MainActivity extends Activity {
                 e.putBoolean(Blocklist.KEY_NOTIFY_BLOCKS, v);
                 if (v && !areNotificationsReallyEnabled()) activateNotificationsFromAndroid();
             } else if (w == 6) e.putBoolean(Blocklist.KEY_VIDEO_BLOCK, v);
-            else e.putBoolean(Blocklist.KEY_HONOR_TELEMETRY, v);
+            else if (w == 7) e.putBoolean(Blocklist.KEY_HONOR_TELEMETRY, v);
+            else e.putBoolean(Blocklist.KEY_BATTERY_SAVER, v);
             e.apply();
+            if (w == 8) {
+                styleAntiDisconnectButton();
+                toast(v ? "Ahorro de batería activado" : "Ahorro de batería desactivado");
+            }
             if (AdBlockVpnService.SERVICE_RUNNING.get()) {
                 if (w == 1 || w == 2) reconnectVpn();
                 else reloadRules();
@@ -1591,19 +1599,27 @@ public class MainActivity extends Activity {
     private void styleAntiDisconnectButton() {
         if (btnAntiDisconnect == null || tvAntiDisconnect == null) return;
         boolean on = prefs.getBoolean(Blocklist.KEY_ANTI_DISCONNECT, true);
+        boolean saver = prefs.getBoolean(Blocklist.KEY_BATTERY_SAVER, true);
         btnAntiDisconnect.setBackground(roundedBg(
                 on ? Color.parseColor("#0D291E") : BG_SURFACE_2,
                 on ? Color.parseColor("#1D6B4B") : BORDER_SUBTLE, 12));
-        tvAntiDisconnect.setText(on ? "Anti-desconexión 24/7: ON" : "Anti-desconexión: OFF");
+        if (on && saver) {
+            tvAntiDisconnect.setText("Anti-desconexión · Ahorro");
+        } else {
+            tvAntiDisconnect.setText(on ? "Anti-desconexión 24/7: ON" : "Anti-desconexión: OFF");
+        }
         tvAntiDisconnect.setTextColor(on ? EMERALD : TEXT_MUTED);
     }
 
     private void toggleAntiDisconnect() {
         boolean next = !prefs.getBoolean(Blocklist.KEY_ANTI_DISCONNECT, true);
+        boolean saver = prefs.getBoolean(Blocklist.KEY_BATTERY_SAVER, true);
         prefs.edit().putBoolean(Blocklist.KEY_ANTI_DISCONNECT, next).apply();
         styleAntiDisconnectButton();
         if (AdBlockVpnService.SERVICE_RUNNING.get()) reloadRules();
-        toast(next ? "Anti-desconexión 24/7 activada (WakeLock)" : "Anti-desconexión desactivada");
+        toast(next
+                ? (saver ? "Anti-desconexión activa (ahorro batería)" : "Anti-desconexión 24/7 activada (WakeLock)")
+                : "Anti-desconexión desactivada");
     }
 
     private void applyNetworkScope(int pos, boolean userInitiated) {
@@ -1662,6 +1678,7 @@ public class MainActivity extends Activity {
         swQuic.setChecked(prefs.getBoolean(Blocklist.KEY_BLOCK_QUIC, true));
         swDot.setChecked(prefs.getBoolean(Blocklist.KEY_BLOCK_DOT, true));
         swNotify.setChecked(prefs.getBoolean(Blocklist.KEY_NOTIFY_BLOCKS, true));
+        if (swBatterySaver != null) swBatterySaver.setChecked(prefs.getBoolean(Blocklist.KEY_BATTERY_SAVER, true));
         etBlock.setText(prefs.getString(Blocklist.KEY_CUSTOM_BLOCK, ""));
         etAllow.setText(prefs.getString(Blocklist.KEY_CUSTOM_ALLOW, ""));
         int prov = prefs.getInt(Blocklist.KEY_DNS_PROVIDER, DnsProviders.DEFAULT);
@@ -1832,7 +1849,7 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(ROSE);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#24111B"), Color.parseColor("#5C2032"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 DETENIDO · v6.5");
+                tvTopUptime.setText("TUN0 DETENIDO · v7.0");
                 tvTopUptime.setTextColor(ROSE);
             }
         } else if (!real) {
@@ -1856,7 +1873,7 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(AMBER);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#241B0E"), Color.parseColor("#664818"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 SINCRONIZANDO · v6.5");
+                tvTopUptime.setText("TUN0 SINCRONIZANDO · v7.0");
                 tvTopUptime.setTextColor(AMBER);
             }
         } else {
@@ -1876,7 +1893,7 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(EMERALD);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#0D291E"), Color.parseColor("#1D6B4B"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 EN LÍNEA · " + formatUptime() + " · v6.5");
+                tvTopUptime.setText("TUN0 EN LÍNEA · " + formatUptime() + " · v7.0");
                 tvTopUptime.setTextColor(EMERALD);
             }
         }
@@ -2326,7 +2343,7 @@ public class MainActivity extends Activity {
                     ? new Notification.Builder(this, chId)
                     : new Notification.Builder(this);
             b.setSmallIcon(R.drawable.ic_stat_shield)
-                    .setContentTitle("Adblock Gamer Pro v6.5")
+                    .setContentTitle("Adblock Gamer Pro v7.0")
                     .setContentText("Notificaciones Cyber-Reactor funcionando correctamente")
                     .setContentIntent(pi)
                     .setAutoCancel(true);

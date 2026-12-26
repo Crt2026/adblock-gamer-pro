@@ -50,13 +50,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
-/** Servicio VPN v6.4: anti-desconexión 24/7, pool acotado, Dual-Stack estable, video-ads y telemetría HONOR. */
+/** Servicio VPN v7.0 (2027): anti-desconexión 24/7, 24 DNS DoT/DoH, reset en caliente, video-ads y HONOR. */
 public class AdBlockVpnService extends VpnService {
 
     public static final String ACTION_START = "com.bloqueador.anuncios.START";
     public static final String ACTION_STOP = "com.bloqueador.anuncios.STOP";
     public static final String ACTION_RELOAD = "com.bloqueador.anuncios.RELOAD";
     public static final String ACTION_RECONNECT = "com.bloqueador.anuncios.RECONNECT";
+    public static final String ACTION_RESET_STATS = "com.bloqueador.anuncios.RESET_STATS";
 
     public static final AtomicInteger DNS_BLOCKED = new AtomicInteger();
     public static final AtomicInteger SNI_BLOCKED = new AtomicInteger();
@@ -151,7 +152,7 @@ public class AdBlockVpnService extends VpnService {
                     if (nm != null) nm.notify(NOTIF_ID, notification(true));
                 } catch (Exception ignored) {}
             }
-            notifHandler.postDelayed(this, 4000);
+            notifHandler.postDelayed(this, batterySaver ? 15000 : 4000);
         }
     };
 
@@ -159,7 +160,7 @@ public class AdBlockVpnService extends VpnService {
         @Override public void run() {
             if (!running) return;
             pruneIdleFlows();
-            notifHandler.postDelayed(this, 30000);
+            notifHandler.postDelayed(this, batterySaver ? 60000 : 30000);
         }
     };
 
@@ -183,6 +184,7 @@ public class AdBlockVpnService extends VpnService {
     private boolean notifyBlocks;
     private boolean blockAll;
     private boolean antiDisconnect;
+    private volatile boolean batterySaver = true;
     private String upstreamPrimary = "76.76.2.32";
     private String upstreamSecondary = "76.76.10.32";
     private String upstreamDotHost = "x-oisd.freedns.controld.com";
@@ -234,8 +236,29 @@ public class AdBlockVpnService extends VpnService {
                 sniMode = p.getBoolean(Blocklist.KEY_SNI_MODE, true);
                 metaBlock = p.getBoolean(Blocklist.KEY_META_BLOCK, true);
                 antiDisconnect = p.getBoolean(Blocklist.KEY_ANTI_DISCONNECT, true);
+                batterySaver = p.getBoolean(Blocklist.KEY_BATTERY_SAVER, true);
                 syncWakeLock();
             });
+            return START_STICKY;
+        }
+        if (ACTION_RESET_STATS.equals(action)) {
+            DNS_BLOCKED.set(0);
+            SNI_BLOCKED.set(0);
+            QUIC_DROPPED.set(0);
+            DOT_DROPPED.set(0);
+            PACKETS_READ.set(0);
+            ENCRYPTED_CUT.set(0);
+            RECENT.clear();
+            if (running) STARTED_AT_MS = System.currentTimeMillis();
+            lastNotifBlocked = -1;
+            lastNotifPackets = -1;
+            if (running) {
+                try {
+                    NotificationManager nm =
+                            (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (nm != null) nm.notify(NOTIF_ID, notification(true));
+                } catch (Exception ignored) {}
+            }
             return START_STICKY;
         }
         if (ACTION_RECONNECT.equals(action)) {
@@ -274,7 +297,7 @@ public class AdBlockVpnService extends VpnService {
 
     private void syncWakeLock() {
         try {
-            if (antiDisconnect && running) {
+            if (antiDisconnect && !batterySaver && running) {
                 if (wakeLock == null) {
                     PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
                     if (pm != null) {
@@ -344,12 +367,13 @@ public class AdBlockVpnService extends VpnService {
         } else {
             b = new Notification.Builder(this);
         }
+        String prefix = batterySaver ? "AHORRO BATERÍA · " : "LLAVE ACTIVA 24/7 · ";
         String txt = active
-                ? "LLAVE ACTIVA 24/7 · " + (DNS_BLOCKED.get() + SNI_BLOCKED.get())
+                ? prefix + (DNS_BLOCKED.get() + SNI_BLOCKED.get())
                         + " bloqueados | " + PACKETS_READ.get() + " paquetes"
                 : "Conectando túnel Cyber-Reactor...";
         b.setSmallIcon(R.drawable.ic_stat_shield)
-                .setContentTitle("Adblock Gamer Pro v6.4")
+                .setContentTitle("Adblock Gamer Pro v7.0")
                 .setContentText(txt)
                 .setContentIntent(pi)
                 .setOngoing(true)
@@ -381,6 +405,7 @@ public class AdBlockVpnService extends VpnService {
             metaBlock = p.getBoolean(Blocklist.KEY_META_BLOCK, true);
             notifyBlocks = p.getBoolean(Blocklist.KEY_NOTIFY_BLOCKS, true);
             antiDisconnect = p.getBoolean(Blocklist.KEY_ANTI_DISCONNECT, true);
+            batterySaver = p.getBoolean(Blocklist.KEY_BATTERY_SAVER, true);
             DnsProviders.Provider prov = DnsProviders.get(
                     p.getInt(Blocklist.KEY_DNS_PROVIDER, DnsProviders.DEFAULT));
             upstreamPrimary = prov.primary;
@@ -443,7 +468,7 @@ public class AdBlockVpnService extends VpnService {
             notifHandler.removeCallbacks(notifTicker);
             notifHandler.post(notifTicker);
             notifHandler.removeCallbacks(idlePruner);
-            notifHandler.postDelayed(idlePruner, 30000);
+            notifHandler.postDelayed(idlePruner, batterySaver ? 60000 : 30000);
             readerThread = new Thread(this::readLoop, "VpnReader");
             readerThread.start();
         } catch (Throwable e) {
@@ -838,10 +863,15 @@ public class AdBlockVpnService extends VpnService {
     }
 
     private static String dohPathFor(String host) {
-        if (host != null && host.endsWith(".freedns.controld.com")) {
+        if (host == null) return "/dns-query";
+        if (host.endsWith(".freedns.controld.com")) {
             int dot = host.indexOf('.');
             if (dot > 0) return "/" + host.substring(0, dot);
         }
+        if ("dot.libredns.gr".equals(host)) return "/noads";
+        if ("zero.dns0.eu".equals(host)) return "/";
+        if ("security-filter-dns.cleanbrowsing.org".equals(host)) return "/doh/security-filter/";
+        if ("family-filter-dns.cleanbrowsing.org".equals(host)) return "/doh/family-filter/";
         return "/dns-query";
     }
 

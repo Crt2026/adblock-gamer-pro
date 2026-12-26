@@ -1,21 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="120dp"
-    android:height="120dp"
-    android:viewportWidth="120"
-    android:viewportHeight="120">
+    android:width="300dp"
+    android:height="300dp"
+    android:viewportWidth="300"
+    android:viewportHeight="300">
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="1.6"
-        android:strokeAlpha="0.72"
+        android:strokeColor="#8500E68A"
+        android:strokeWidth="1.5"
         android:strokeLineCap="round"
-        android:pathData="M60,8 L60,13 M86,15 L83.5,19.3 M105,34 L100.7,36.5 M112,60 L107,60 M105,86 L100.7,83.5 M86,105 L83.5,100.7 M60,112 L60,107 M34,105 L36.5,100.7 M15,86 L19.3,83.5 M8,60 L13,60 M15,34 L19.3,36.5 M34,15 L36.5,19.3" />
+        android:pathData="M150,54 A96,96 0 0,1 232,102" />
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="1.0"
-        android:strokeAlpha="0.35"
+        android:strokeColor="#8500E5FF"
+        android:strokeWidth="1.5"
         android:strokeLineCap="round"
-        android:pathData="M24,24 A50.9,50.9 0 0,1 96,24 M96,96 A50.9,50.9 0 0,1 24,96" />
+        android:pathData="M232,198 A96,96 0 0,1 150,246" />
+    <path
+        android:strokeColor="#8500E68A"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M150,246 A96,96 0 0,1 68,198" />
+    <path
+        android:strokeColor="#8500E5FF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M68,102 A96,96 0 0,1 150,54" />
+    <path
+        android:strokeColor="#E600E5FF"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M150,54 A96,96 0 0,1 224.2,89.2" />
+    <path
+        android:strokeColor="#E600E68A"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M150,246 A96,96 0 0,1 75.8,210.8" />
 </vector>

@@ -19,7 +19,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
-/** Lista de dominios publicitarios orientada a juegos móviles y apps Android (v6.5). */
+/** Lista de dominios publicitarios orientada a juegos móviles y apps Android (v7.0 · 2027). */
 public final class Blocklist {
 
     public static final String PREFS = "bloqueo_prefs";
@@ -40,6 +40,7 @@ public final class Blocklist {
     public static final String KEY_NETWORK_SCOPE = "network_scope";
     public static final String KEY_BLOCKLIST_VERSION = "blocklist_version";
     public static final String KEY_ANTI_DISCONNECT = "anti_disconnect";
+    public static final String KEY_BATTERY_SAVER = "battery_saver";
 
     private static final String[] BUILTIN = {
         // Google / AdMob / DoubleClick / IMA / Medición
@@ -132,7 +133,7 @@ public final class Blocklist {
         "x-adguard.freedns.controld.com", "x-stevenblack.freedns.controld.com"
     };
 
-    /** v6.5 - "Bloqueo total de anuncios (de todo)": almacenado sin duplicar los 204k dominios base. */
+    /** v7.0 - "Bloqueo total de anuncios (de todo)": almacenado sin duplicar los 204k dominios base. */
     private static final String[] TOTAL_BLOCK_DOMAINS = {
         "ads.youtube.com", "ad.youtube.com", "ad.doubleclick.net", "static.doubleclick.net",
         "s0.2mdn.net", "tpc.googlesyndication.com", "securepubads.g.doubleclick.net",
@@ -213,7 +214,7 @@ public final class Blocklist {
 
     private static final Set<String> TOTAL_EXTRA_SET = buildDomainSet(TOTAL_BLOCK_DOMAINS);
 
-    /** v6.5 - Servidores de video-ads pre-roll / mid-roll (YouTube Ads, IMA, Teads, SpotX, JWPlayer). */
+    /** v7.0 - Servidores de video-ads pre-roll / mid-roll (YouTube Ads, IMA, Teads, SpotX, JWPlayer). */
     private static final String[] VIDEO_AD_DOMAINS = {
         "imasdk.googleapis.com", "dai.google.com", "ads.youtube.com",
         "ad.youtube.com", "s0.2mdn.net", "s1.2mdn.net",
@@ -227,7 +228,7 @@ public final class Blocklist {
 
     private static final Set<String> VIDEO_AD_SET = buildDomainSet(VIDEO_AD_DOMAINS);
 
-    /** v6.5 - Telemetría OEM / anuncios del sistema en HONOR, MagicOS, Huawei, Xiaomi y Oppo. */
+    /** v7.0 - Telemetría OEM / anuncios del sistema en HONOR, MagicOS, Huawei, Xiaomi y Oppo. */
     private static final String[] HONOR_TELEMETRY_DOMAINS = {
         "metrics-drcn.dt.hihonorcloud.com", "metrics-dre.dt.hihonorcloud.com",
         "metrics-dra.dt.hihonorcloud.com", "logservice.hihonorcloud.com",
@@ -355,7 +356,7 @@ public final class Blocklist {
                     || (h.endsWith(".hicloud.com") && (h.contains("metrics") || h.contains("logservice") || h.contains("adx") || h.contains("events")));
         }
 
-        /** v6.5: patrones adicionales del modo "Bloqueo total de anuncios (de todo)". */
+        /** v7.0: patrones adicionales del modo "Bloqueo total de anuncios (de todo)". */
         private static boolean matchesTotalPattern(String h) {
             if (isLikelyAdHost(h)) return true;
             for (String kw : TOTAL_BLOCK_KEYWORDS) {
@@ -513,7 +514,7 @@ public final class Blocklist {
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(45000);
             conn.setRequestMethod("GET");
-            conn.setRequestProperty("User-Agent", "AdblockGamerPro/6.5");
+            conn.setRequestProperty("User-Agent", "AdblockGamerPro/7.0");
             if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return;
             try (InputStream in = conn.getInputStream();
                  BufferedReader br = new BufferedReader(
