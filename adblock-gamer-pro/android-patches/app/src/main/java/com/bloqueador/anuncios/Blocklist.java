@@ -19,7 +19,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
-/** Lista de dominios publicitarios orientada a juegos móviles y apps Android (v7.0 · 2027). */
+/** Lista de dominios publicitarios orientada a juegos móviles y apps Android (v7.5 · 2027 Ultra). */
 public final class Blocklist {
 
     public static final String PREFS = "bloqueo_prefs";
@@ -514,7 +514,7 @@ public final class Blocklist {
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(45000);
             conn.setRequestMethod("GET");
-            conn.setRequestProperty("User-Agent", "AdblockGamerPro/7.0");
+            conn.setRequestProperty("User-Agent", "AdblockGamerPro/7.5");
             if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return;
             try (InputStream in = conn.getInputStream();
                  BufferedReader br = new BufferedReader(

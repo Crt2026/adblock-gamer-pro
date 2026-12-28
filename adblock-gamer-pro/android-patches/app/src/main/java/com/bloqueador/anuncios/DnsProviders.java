@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Catálogo unificado de proveedores DNS — Adblock Gamer Pro v7.0 (Edición 2027).
- * Sincronizado 1:1 con src/data/adblockRules.ts y server.ts (24 proveedores).
+ * Catálogo unificado de proveedores DNS — Adblock Gamer Pro v7.5 (Edición 2027).
+ * Sincronizado 1:1 con src/data/adblockRules.ts y server.ts (30 proveedores).
  */
 public final class DnsProviders {
 
@@ -99,7 +99,25 @@ public final class DnsProviders {
                 "No-ads DoH/DoT libre sin registros"),
         new Provider("cloudflare", "Cloudflare (sin filtro)",
                 "1.1.1.1", "1.0.0.1", "cloudflare-dns.com",
-                "Solo filtra el motor local de la app")
+                "Solo filtra el motor local de la app"),
+        new Provider("mullvad_base", "Mullvad Base (Ads + Malware)",
+                "194.242.2.4", "194.242.2.2", "base.dns.mullvad.net",
+                "Ads, rastreadores y malware sin registros (2027)"),
+        new Provider("mullvad_all", "Mullvad All-in-One (Máximo)",
+                "194.242.2.9", "194.242.2.2", "all.dns.mullvad.net",
+                "Ads + rastreo + malware + adulto + apuestas"),
+        new Provider("controld_malware", "Control D Malware (P1)",
+                "76.76.2.1", "76.76.10.1", "p1.freedns.controld.com",
+                "Anti-malware y phishing ultrarrápido para juegos"),
+        new Provider("cleanbrowsing_adult", "CleanBrowsing Adult",
+                "185.228.168.10", "185.228.169.10", "adult-filter-dns.cleanbrowsing.org",
+                "Bloqueo estricto de contenido adulto y malware"),
+        new Provider("cira_protected", "CIRA Shield Protected",
+                "149.112.121.20", "149.112.122.20", "protected.canadianshield.cira.ca",
+                "Escudo anti-malware y anti-phishing de alta velocidad"),
+        new Provider("cira_family", "CIRA Shield Family",
+                "149.112.121.30", "149.112.122.30", "family.canadianshield.cira.ca",
+                "Protección familiar + malware y phishing (DoH/DoT)")
     };
 
     public static final int DEFAULT = 3;

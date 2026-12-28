@@ -1,37 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="300dp"
-    android:height="300dp"
-    android:viewportWidth="300"
-    android:viewportHeight="300">
+    android:width="320dp"
+    android:height="320dp"
+    android:viewportWidth="320"
+    android:viewportHeight="320">
     <path
-        android:strokeColor="#8500E68A"
+        android:strokeColor="#8A00E68A"
         android:strokeWidth="1.5"
         android:strokeLineCap="round"
-        android:pathData="M150,54 A96,96 0 0,1 232,102" />
+        android:pathData="M160,58 A102,102 0 0,1 247,108" />
     <path
-        android:strokeColor="#8500E5FF"
+        android:strokeColor="#8A00E5FF"
         android:strokeWidth="1.5"
         android:strokeLineCap="round"
-        android:pathData="M232,198 A96,96 0 0,1 150,246" />
+        android:pathData="M247,212 A102,102 0 0,1 160,262" />
     <path
-        android:strokeColor="#8500E68A"
+        android:strokeColor="#8A00E68A"
         android:strokeWidth="1.5"
         android:strokeLineCap="round"
-        android:pathData="M150,246 A96,96 0 0,1 68,198" />
+        android:pathData="M160,262 A102,102 0 0,1 73,212" />
     <path
-        android:strokeColor="#8500E5FF"
+        android:strokeColor="#8A00E5FF"
         android:strokeWidth="1.5"
         android:strokeLineCap="round"
-        android:pathData="M68,102 A96,96 0 0,1 150,54" />
+        android:pathData="M73,108 A102,102 0 0,1 160,58" />
     <path
-        android:strokeColor="#E600E5FF"
-        android:strokeWidth="2.6"
+        android:strokeColor="#F000E5FF"
+        android:strokeWidth="2.8"
         android:strokeLineCap="round"
-        android:pathData="M150,54 A96,96 0 0,1 224.2,89.2" />
+        android:pathData="M160,58 A102,102 0 0,1 240.5,97" />
     <path
-        android:strokeColor="#E600E68A"
-        android:strokeWidth="2.6"
+        android:strokeColor="#F000E68A"
+        android:strokeWidth="2.8"
         android:strokeLineCap="round"
-        android:pathData="M150,246 A96,96 0 0,1 75.8,210.8" />
+        android:pathData="M160,262 A102,102 0 0,1 79.5,223" />
 </vector>

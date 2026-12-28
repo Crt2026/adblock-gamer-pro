@@ -50,7 +50,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
-/** Servicio VPN v7.0 (2027): anti-desconexión 24/7, 24 DNS DoT/DoH, reset en caliente, video-ads y HONOR. */
+/** Servicio VPN v7.5 (2027 Ultra): anti-desconexión 24/7, ahorro de batería, 30 DNS DoT/DoH, video-ads y HONOR. */
 public class AdBlockVpnService extends VpnService {
 
     public static final String ACTION_START = "com.bloqueador.anuncios.START";
@@ -373,7 +373,7 @@ public class AdBlockVpnService extends VpnService {
                         + " bloqueados | " + PACKETS_READ.get() + " paquetes"
                 : "Conectando túnel Cyber-Reactor...";
         b.setSmallIcon(R.drawable.ic_stat_shield)
-                .setContentTitle("Adblock Gamer Pro v7.0")
+                .setContentTitle("Adblock Gamer Pro v7.5")
                 .setContentText(txt)
                 .setContentIntent(pi)
                 .setOngoing(true)
@@ -872,6 +872,7 @@ public class AdBlockVpnService extends VpnService {
         if ("zero.dns0.eu".equals(host)) return "/";
         if ("security-filter-dns.cleanbrowsing.org".equals(host)) return "/doh/security-filter/";
         if ("family-filter-dns.cleanbrowsing.org".equals(host)) return "/doh/family-filter/";
+        if ("adult-filter-dns.cleanbrowsing.org".equals(host)) return "/doh/adult-filter/";
         return "/dns-query";
     }
 

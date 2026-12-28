@@ -50,7 +50,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Interfaz nativa Cyber-Reactor v7.0 (2027) sincronizada con la Web App y 24 DNS. */
+/** Interfaz nativa Cyber-Reactor v7.5 (2027 Ultra) sincronizada con la Web App y 30 DNS. */
 public class MainActivity extends Activity {
 
     private static final int REQ_VPN = 42;
@@ -310,8 +310,8 @@ public class MainActivity extends Activity {
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_power_shield);
-        logo.setColorFilter(CYAN, PorterDuff.Mode.SRC_IN);
-        logo.setLayoutParams(new LinearLayout.LayoutParams(dp(23), dp(23)));
+        logo.clearColorFilter();
+        logo.setLayoutParams(new LinearLayout.LayoutParams(dp(25), dp(25)));
         logoWrap.addView(logo);
         bar.addView(logoWrap);
 
@@ -331,7 +331,7 @@ public class MainActivity extends Activity {
         titleRow.addView(brand);
 
         TextView ver = new TextView(this);
-        ver.setText("· v7.0");
+        ver.setText("· v7.5");
         ver.setTextSize(12);
         ver.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         ver.setTextColor(CYAN);
@@ -383,7 +383,7 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    // --------------------------------------------------------- TAB 1: PROTECCIÓN (CYBER-REACTOR v7.0)
+    // --------------------------------------------------------- TAB 1: PROTECCIÓN (CYBER-REACTOR v7.5)
 
     private LinearLayout buildProtectionTab() {
         LinearLayout root = tabContainer();
@@ -391,18 +391,18 @@ public class MainActivity extends Activity {
         LinearLayout hero = cardBox(16, 13);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        // Clean unboxed live TUN0 telemetry line matching Web v7.0
+        // Clean unboxed live TUN0 telemetry line matching Web v7.5
         tvTopUptime = new TextView(this);
-        tvTopUptime.setText("TUN0 · EN ESPERA · v7.0");
+        tvTopUptime.setText("TUN0 · EN ESPERA · v7.5");
         tvTopUptime.setTextSize(10.5f);
         tvTopUptime.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         tvTopUptime.setTextColor(TEXT_MUTED);
         tvTopUptime.setPadding(0, dp(2), 0, dp(6));
         hero.addView(tvTopUptime);
 
-        // 4-Ring Cyber-Reactor v7.0 Stage
+        // 4-Ring Cyber-Reactor v7.5 Ultra Stage
         FrameLayout powerStage = new FrameLayout(this);
-        int stageSize = dp(222);
+        int stageSize = dp(236);
         LinearLayout.LayoutParams stageLp = new LinearLayout.LayoutParams(stageSize, stageSize);
         stageLp.gravity = Gravity.CENTER_HORIZONTAL;
         powerStage.setLayoutParams(stageLp);
@@ -410,7 +410,7 @@ public class MainActivity extends Activity {
         // Breathing outer halo
         vPulseRing = new View(this);
         vPulseRing.setBackground(roundedBg(Color.TRANSPARENT, Color.parseColor("#33FF4D6D"), 999));
-        vPulseRing.setLayoutParams(new FrameLayout.LayoutParams(dp(216), dp(216), Gravity.CENTER));
+        vPulseRing.setLayoutParams(new FrameLayout.LayoutParams(dp(230), dp(230), Gravity.CENTER));
         vPulseRing.setAlpha(0.32f);
         powerStage.addView(vPulseRing);
 
@@ -419,7 +419,7 @@ public class MainActivity extends Activity {
         ivOrbitalRing.setImageResource(R.drawable.ic_reactor_ring);
         ivOrbitalRing.setColorFilter(ROSE, PorterDuff.Mode.SRC_IN);
         ivOrbitalRing.setAlpha(0.60f);
-        ivOrbitalRing.setLayoutParams(new FrameLayout.LayoutParams(dp(208), dp(208), Gravity.CENTER));
+        ivOrbitalRing.setLayoutParams(new FrameLayout.LayoutParams(dp(222), dp(222), Gravity.CENTER));
         powerStage.addView(ivOrbitalRing);
 
         // Ring 2: Inner counter-rotating orbital telemetry arc (CCW)
@@ -428,7 +428,7 @@ public class MainActivity extends Activity {
         ivInnerOrbit.setColorFilter(CYAN, PorterDuff.Mode.SRC_IN);
         ivInnerOrbit.setRotation(45f);
         ivInnerOrbit.setAlpha(0.42f);
-        ivInnerOrbit.setLayoutParams(new FrameLayout.LayoutParams(dp(188), dp(188), Gravity.CENTER));
+        ivInnerOrbit.setLayoutParams(new FrameLayout.LayoutParams(dp(202), dp(202), Gravity.CENTER));
         powerStage.addView(ivInnerOrbit);
 
         // Ring 3: Micro-tick radar track (CW fast)
@@ -436,7 +436,7 @@ public class MainActivity extends Activity {
         ivMicroRing.setImageResource(R.drawable.ic_reactor_micro);
         ivMicroRing.setColorFilter(EMERALD, PorterDuff.Mode.SRC_IN);
         ivMicroRing.setAlpha(0.35f);
-        ivMicroRing.setLayoutParams(new FrameLayout.LayoutParams(dp(174), dp(174), Gravity.CENTER));
+        ivMicroRing.setLayoutParams(new FrameLayout.LayoutParams(dp(186), dp(186), Gravity.CENTER));
         powerStage.addView(ivMicroRing);
 
         // Ring 4: Harmonic precision bezel ring (CCW)
@@ -444,26 +444,26 @@ public class MainActivity extends Activity {
         ivHarmonicRing.setImageResource(R.drawable.ic_reactor_harmonic);
         ivHarmonicRing.setColorFilter(CYAN, PorterDuff.Mode.SRC_IN);
         ivHarmonicRing.setAlpha(0.38f);
-        ivHarmonicRing.setLayoutParams(new FrameLayout.LayoutParams(dp(162), dp(162), Gravity.CENTER));
+        ivHarmonicRing.setLayoutParams(new FrameLayout.LayoutParams(dp(174), dp(174), Gravity.CENTER));
         powerStage.addView(ivHarmonicRing);
 
-        // Machined chamfered metallic outer bezel around core button
+        // Triple-step machined metallic outer bezel around core button
         powerOuterBezel = new LinearLayout(this);
         powerOuterBezel.setGravity(Gravity.CENTER);
         powerOuterBezel.setBackground(roundedBg(Color.parseColor("#131D34"), Color.parseColor("#2A416E"), 999));
-        powerOuterBezel.setLayoutParams(new FrameLayout.LayoutParams(dp(152), dp(152), Gravity.CENTER));
+        powerOuterBezel.setLayoutParams(new FrameLayout.LayoutParams(dp(162), dp(162), Gravity.CENTER));
 
         btnPower = new LinearLayout(this);
         btnPower.setOrientation(LinearLayout.VERTICAL);
         btnPower.setGravity(Gravity.CENTER);
         btnPower.setPadding(0, 0, 0, 0);
-        btnPower.setLayoutParams(new LinearLayout.LayoutParams(dp(142), dp(142)));
+        btnPower.setLayoutParams(new LinearLayout.LayoutParams(dp(150), dp(150)));
         btnPower.setBackgroundResource(R.drawable.bg_gamer_off);
 
         powerInnerPlate = new LinearLayout(this);
         powerInnerPlate.setGravity(Gravity.CENTER);
         powerInnerPlate.setBackground(roundedBg(Color.parseColor("#2A1524"), Color.parseColor("#6E2842"), 999));
-        LinearLayout.LayoutParams plateLp = new LinearLayout.LayoutParams(dp(62), dp(62));
+        LinearLayout.LayoutParams plateLp = new LinearLayout.LayoutParams(dp(68), dp(68));
         plateLp.gravity = Gravity.CENTER_HORIZONTAL;
         powerInnerPlate.setLayoutParams(plateLp);
 
@@ -471,7 +471,7 @@ public class MainActivity extends Activity {
         ivKey.setImageResource(R.drawable.ic_power_core);
         ivKey.setScaleType(ImageView.ScaleType.FIT_CENTER);
         ivKey.setColorFilter(ROSE, PorterDuff.Mode.SRC_IN);
-        ivKey.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(34)));
+        ivKey.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
         powerInnerPlate.addView(ivKey);
         btnPower.addView(powerInnerPlate);
 
@@ -1720,6 +1720,7 @@ public class MainActivity extends Activity {
     }
 
     private void setReactorEffects(boolean pulse, long orbitDurationMs, int accentColor, int innerColor) {
+        boolean isActiveTone = accentColor == EMERALD;
         if (vPulseRing != null) {
             vPulseRing.setBackground(roundedBg(Color.TRANSPARENT, accentColor, 999));
             if (pulse) {
@@ -1732,13 +1733,14 @@ public class MainActivity extends Activity {
                 if (!pulseAnim.isRunning()) pulseAnim.start();
             } else {
                 if (pulseAnim != null && pulseAnim.isRunning()) pulseAnim.cancel();
-                vPulseRing.setAlpha(0.28f);
+                vPulseRing.setAlpha(isActiveTone ? 0.50f : 0.28f);
             }
         }
         if (ivOrbitalRing != null) {
-            ivOrbitalRing.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
+            if (isActiveTone) ivOrbitalRing.clearColorFilter();
+            else ivOrbitalRing.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
             if (orbitDurationMs > 0) {
-                ivOrbitalRing.setAlpha(0.92f);
+                ivOrbitalRing.setAlpha(0.95f);
                 if (orbitAnim == null) {
                     orbitAnim = ObjectAnimator.ofFloat(ivOrbitalRing, "rotation", 0f, 360f);
                     orbitAnim.setInterpolator(new LinearInterpolator());
@@ -1750,13 +1752,14 @@ public class MainActivity extends Activity {
                 if (!orbitAnim.isRunning()) orbitAnim.start();
             } else {
                 if (orbitAnim != null && orbitAnim.isRunning()) orbitAnim.cancel();
-                ivOrbitalRing.setAlpha(0.35f);
+                ivOrbitalRing.setAlpha(isActiveTone ? 0.86f : 0.35f);
             }
         }
         if (ivInnerOrbit != null) {
-            ivInnerOrbit.setColorFilter(innerColor, PorterDuff.Mode.SRC_IN);
+            if (isActiveTone) ivInnerOrbit.clearColorFilter();
+            else ivInnerOrbit.setColorFilter(innerColor, PorterDuff.Mode.SRC_IN);
             if (orbitDurationMs > 0) {
-                ivInnerOrbit.setAlpha(0.75f);
+                ivInnerOrbit.setAlpha(0.78f);
                 long ccwDur = Math.max(2400L, (long) (orbitDurationMs * 1.35f));
                 if (innerOrbitAnim == null) {
                     innerOrbitAnim = ObjectAnimator.ofFloat(ivInnerOrbit, "rotation", 360f, 0f);
@@ -1769,13 +1772,14 @@ public class MainActivity extends Activity {
                 if (!innerOrbitAnim.isRunning()) innerOrbitAnim.start();
             } else {
                 if (innerOrbitAnim != null && innerOrbitAnim.isRunning()) innerOrbitAnim.cancel();
-                ivInnerOrbit.setAlpha(0.25f);
+                ivInnerOrbit.setAlpha(isActiveTone ? 0.72f : 0.25f);
             }
         }
         if (ivMicroRing != null) {
-            ivMicroRing.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
+            if (isActiveTone) ivMicroRing.clearColorFilter();
+            else ivMicroRing.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
             if (orbitDurationMs > 0) {
-                ivMicroRing.setAlpha(0.62f);
+                ivMicroRing.setAlpha(0.68f);
                 long fastDur = Math.max(1800L, (long) (orbitDurationMs * 0.68f));
                 if (microOrbitAnim == null) {
                     microOrbitAnim = ObjectAnimator.ofFloat(ivMicroRing, "rotation", 0f, 360f);
@@ -1788,13 +1792,14 @@ public class MainActivity extends Activity {
                 if (!microOrbitAnim.isRunning()) microOrbitAnim.start();
             } else {
                 if (microOrbitAnim != null && microOrbitAnim.isRunning()) microOrbitAnim.cancel();
-                ivMicroRing.setAlpha(0.22f);
+                ivMicroRing.setAlpha(isActiveTone ? 0.62f : 0.22f);
             }
         }
         if (ivHarmonicRing != null) {
-            ivHarmonicRing.setColorFilter(innerColor, PorterDuff.Mode.SRC_IN);
+            if (isActiveTone) ivHarmonicRing.clearColorFilter();
+            else ivHarmonicRing.setColorFilter(innerColor, PorterDuff.Mode.SRC_IN);
             if (orbitDurationMs > 0) {
-                ivHarmonicRing.setAlpha(0.55f);
+                ivHarmonicRing.setAlpha(0.60f);
                 long harmDur = Math.max(2600L, (long) (orbitDurationMs * 1.65f));
                 if (harmonicOrbitAnim == null) {
                     harmonicOrbitAnim = ObjectAnimator.ofFloat(ivHarmonicRing, "rotation", 360f, 0f);
@@ -1807,7 +1812,7 @@ public class MainActivity extends Activity {
                 if (!harmonicOrbitAnim.isRunning()) harmonicOrbitAnim.start();
             } else {
                 if (harmonicOrbitAnim != null && harmonicOrbitAnim.isRunning()) harmonicOrbitAnim.cancel();
-                ivHarmonicRing.setAlpha(0.20f);
+                ivHarmonicRing.setAlpha(isActiveTone ? 0.56f : 0.20f);
             }
         }
     }
@@ -1849,12 +1854,13 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(ROSE);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#24111B"), Color.parseColor("#5C2032"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 DETENIDO · v7.0");
+                tvTopUptime.setText("TUN0 DETENIDO · v7.5");
                 tvTopUptime.setTextColor(ROSE);
             }
         } else if (!real) {
             if (enabledAt == 0) enabledAt = System.currentTimeMillis() - 7000;
             boolean timedOut = System.currentTimeMillis() - enabledAt > 6000;
+            boolean saver = prefs.getBoolean(Blocklist.KEY_BATTERY_SAVER, true);
             tvState.setText(timedOut ? "VPN detenida · Toca para reconectar" : "Activando llave VPN...");
             tvState.setTextColor(AMBER);
             tvSubState.setText(timedOut
@@ -1867,33 +1873,34 @@ public class MainActivity extends Activity {
             tvKeyLabel.setText(timedOut ? "RECONECTAR" : "CONECTANDO");
             tvKeyLabel.setTextColor(AMBER);
             tvKeyLabel.setBackground(roundedBg(Color.parseColor("#241B0E"), Color.parseColor("#664818"), 999));
-            setReactorEffects(!timedOut, timedOut ? 0 : 2400, AMBER, CYAN);
+            setReactorEffects(!timedOut && !saver, (timedOut || saver) ? 0 : 2400, AMBER, CYAN);
             ivTopKey.setColorFilter(AMBER, PorterDuff.Mode.SRC_IN);
             tvTopKey.setText(timedOut ? "RECONECTAR" : "INICIANDO");
             tvTopKey.setTextColor(AMBER);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#241B0E"), Color.parseColor("#664818"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 SINCRONIZANDO · v7.0");
+                tvTopUptime.setText("TUN0 SINCRONIZANDO · v7.5");
                 tvTopUptime.setTextColor(AMBER);
             }
         } else {
+            boolean saver = prefs.getBoolean(Blocklist.KEY_BATTERY_SAVER, true);
             tvState.setText("Protegido · Llave VPN activa");
             tvState.setTextColor(EMERALD);
             tvSubState.setText("Bloqueando publicidad en juegos y apps (WiFi + 4G/5G)");
             btnPower.setBackgroundResource(R.drawable.bg_gamer_on);
-            powerOuterBezel.setBackground(roundedBg(Color.parseColor("#0C2029"), Color.parseColor("#1F6E5D"), 999));
-            powerInnerPlate.setBackground(roundedBg(Color.parseColor("#0D3329"), Color.parseColor("#20785B"), 999));
-            ivKey.setColorFilter(EMERALD, PorterDuff.Mode.SRC_IN);
+            powerOuterBezel.setBackground(roundedBg(Color.parseColor("#0B2330"), Color.parseColor("#2BF0B8"), 999));
+            powerInnerPlate.setBackground(roundedBg(Color.parseColor("#061E24"), Color.parseColor("#00E68A"), 999));
+            ivKey.clearColorFilter();
             tvKeyLabel.setText("ACTIVA");
             tvKeyLabel.setTextColor(EMERALD);
-            tvKeyLabel.setBackground(roundedBg(Color.parseColor("#0C2B21"), Color.parseColor("#1D6B4B"), 999));
-            setReactorEffects(true, 9000, EMERALD, CYAN);
-            ivTopKey.setColorFilter(EMERALD, PorterDuff.Mode.SRC_IN);
+            tvKeyLabel.setBackground(roundedBg(Color.parseColor("#082B24"), Color.parseColor("#00E68A"), 999));
+            setReactorEffects(!saver, saver ? 0 : 9000, EMERALD, CYAN);
+            ivTopKey.clearColorFilter();
             tvTopKey.setText("LLAVE ACTIVA");
             tvTopKey.setTextColor(EMERALD);
-            topKeyBox.setBackground(roundedBg(Color.parseColor("#0D291E"), Color.parseColor("#1D6B4B"), 999));
+            topKeyBox.setBackground(roundedBg(Color.parseColor("#082B24"), Color.parseColor("#00E68A"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 EN LÍNEA · " + formatUptime() + " · v7.0");
+                tvTopUptime.setText("TUN0 EN LÍNEA · " + formatUptime() + " · v7.5");
                 tvTopUptime.setTextColor(EMERALD);
             }
         }
@@ -2343,7 +2350,7 @@ public class MainActivity extends Activity {
                     ? new Notification.Builder(this, chId)
                     : new Notification.Builder(this);
             b.setSmallIcon(R.drawable.ic_stat_shield)
-                    .setContentTitle("Adblock Gamer Pro v7.0")
+                    .setContentTitle("Adblock Gamer Pro v7.5")
                     .setContentText("Notificaciones Cyber-Reactor funcionando correctamente")
                     .setContentIntent(pi)
                     .setAutoCancel(true);
