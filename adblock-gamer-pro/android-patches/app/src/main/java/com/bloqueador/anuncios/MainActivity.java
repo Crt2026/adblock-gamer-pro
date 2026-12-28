@@ -35,6 +35,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.LinearInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
@@ -76,11 +77,11 @@ public class MainActivity extends Activity {
     private final TextView[] navLabels = new TextView[4];
     private int activeTab = 0;
 
-    // Header & Protection tab (Cyber-Reactor v7.0 — 4-ring HUD)
+    // Header & Protection tab (Cyber-Reactor v7.5 Ultra — 4-ring HUD + Radar Sweep + Shockwave)
     private TextView tvTopNet, tvTopKey, tvTopUptime;
     private LinearLayout topKeyBox, btnPower, powerOuterBezel, powerInnerPlate, alertBanner;
-    private View vPulseRing;
-    private ObjectAnimator pulseAnim, orbitAnim, innerOrbitAnim, microOrbitAnim, harmonicOrbitAnim;
+    private View vPulseRing, vRadarSweep, vShockwave1, vShockwave2, vCoreHalo;
+    private ObjectAnimator pulseAnim, orbitAnim, innerOrbitAnim, microOrbitAnim, harmonicOrbitAnim, radarAnim, corePulseAnim;
     private ImageView ivTopKey, ivKey, ivOrbitalRing, ivInnerOrbit, ivMicroRing, ivHarmonicRing;
     private TextView tvKeyLabel, tvState, tvSubState, tvAlertText;
     private TextView tvHeroNet, tvHeroQuic, tvHeroSni, tvHeroVideo, tvHeroHonor;
@@ -226,14 +227,25 @@ public class MainActivity extends Activity {
         refresh();
     }
 
+    @Override protected void onPause() {
+        pauseReactorEffects();
+        super.onPause();
+    }
+
     @Override protected void onDestroy() {
         handler.removeCallbacks(ticker);
+        pauseReactorEffects();
+        super.onDestroy();
+    }
+
+    private void pauseReactorEffects() {
         if (pulseAnim != null) pulseAnim.cancel();
         if (orbitAnim != null) orbitAnim.cancel();
         if (innerOrbitAnim != null) innerOrbitAnim.cancel();
         if (microOrbitAnim != null) microOrbitAnim.cancel();
         if (harmonicOrbitAnim != null) harmonicOrbitAnim.cancel();
-        super.onDestroy();
+        if (radarAnim != null) radarAnim.cancel();
+        if (corePulseAnim != null) corePulseAnim.cancel();
     }
 
     private void autoEnsureVpn() {
@@ -414,6 +426,33 @@ public class MainActivity extends Activity {
         vPulseRing.setAlpha(0.32f);
         powerStage.addView(vPulseRing);
 
+        // Conic Radar Sweep Beam behind HUD rings
+        vRadarSweep = new View(this);
+        vRadarSweep.setBackground(makeRadarSweepDrawable(EMERALD, CYAN));
+        vRadarSweep.setAlpha(0.0f);
+        vRadarSweep.setLayoutParams(new FrameLayout.LayoutParams(dp(224), dp(224), Gravity.CENTER));
+        powerStage.addView(vRadarSweep);
+
+        // Interactive Double Shockwave Ripples (triggered on tap/toggle/reconnect)
+        vShockwave1 = new View(this);
+        vShockwave1.setBackground(roundedBg(Color.TRANSPARENT, EMERALD, 999));
+        vShockwave1.setAlpha(0f);
+        vShockwave1.setLayoutParams(new FrameLayout.LayoutParams(dp(190), dp(190), Gravity.CENTER));
+        powerStage.addView(vShockwave1);
+
+        vShockwave2 = new View(this);
+        vShockwave2.setBackground(roundedBg(Color.TRANSPARENT, CYAN, 999));
+        vShockwave2.setAlpha(0f);
+        vShockwave2.setLayoutParams(new FrameLayout.LayoutParams(dp(190), dp(190), Gravity.CENTER));
+        powerStage.addView(vShockwave2);
+
+        // Core pulsing aura directly behind button bezel
+        vCoreHalo = new View(this);
+        vCoreHalo.setBackground(makeCoreHaloDrawable(EMERALD));
+        vCoreHalo.setAlpha(0f);
+        vCoreHalo.setLayoutParams(new FrameLayout.LayoutParams(dp(186), dp(186), Gravity.CENTER));
+        powerStage.addView(vCoreHalo);
+
         // Ring 1: Outer orbital HUD arc (CW)
         ivOrbitalRing = new ImageView(this);
         ivOrbitalRing.setImageResource(R.drawable.ic_reactor_ring);
@@ -494,11 +533,9 @@ public class MainActivity extends Activity {
         btnPower.addView(tvKeyLabel);
 
         btnPower.setOnClickListener(v -> {
-            btnPower.animate().scaleX(0.92f).scaleY(0.92f).setDuration(80)
-                    .withEndAction(() -> btnPower.animate().scaleX(1f).scaleY(1f).setDuration(140).start())
-                    .start();
             boolean enabled = prefs.getBoolean(Blocklist.KEY_ENABLED, false);
             boolean real = AdBlockVpnService.SERVICE_RUNNING.get();
+            triggerReactorBurst(enabled && real ? ROSE : EMERALD);
             if (enabled && !real && (enabledAt == 0 || System.currentTimeMillis() - enabledAt > 4000)) {
                 startProtection();
             } else {
@@ -581,6 +618,7 @@ public class MainActivity extends Activity {
 
         LinearLayout btnRefreshTunnel = pillIconButton(R.drawable.ic_btn_radar, "Refrescar túnel",
                 BG_SURFACE_2, CYAN, v -> {
+            triggerReactorBurst(CYAN);
             if (AdBlockVpnService.SERVICE_RUNNING.get()) {
                 reconnectVpn();
                 toast("Refrescando túnel sin desconectar...");
@@ -1719,28 +1757,131 @@ public class MainActivity extends Activity {
         tvRules.setText(Blocklist.stats(this));
     }
 
-    private void setReactorEffects(boolean pulse, long orbitDurationMs, int accentColor, int innerColor) {
+    private GradientDrawable makeRadarSweepDrawable(int primaryColor, int secondaryColor) {
+        int c1 = Color.argb(120, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor));
+        int c2 = Color.argb(46, Color.red(secondaryColor), Color.green(secondaryColor), Color.blue(secondaryColor));
+        GradientDrawable gd = new GradientDrawable();
+        gd.setShape(GradientDrawable.OVAL);
+        gd.setGradientType(GradientDrawable.SWEEP_GRADIENT);
+        gd.setColors(new int[]{Color.TRANSPARENT, Color.TRANSPARENT, c2, c1, Color.TRANSPARENT});
+        return gd;
+    }
+
+    private GradientDrawable makeCoreHaloDrawable(int color) {
+        int inner = Color.argb(96, Color.red(color), Color.green(color), Color.blue(color));
+        GradientDrawable gd = new GradientDrawable();
+        gd.setShape(GradientDrawable.OVAL);
+        gd.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        gd.setGradientRadius(dp(93));
+        gd.setColors(new int[]{inner, Color.TRANSPARENT});
+        return gd;
+    }
+
+    private void triggerReactorBurst(int burstColor) {
+        if (btnPower != null) {
+            btnPower.animate().cancel();
+            btnPower.animate().scaleX(0.90f).scaleY(0.90f).setDuration(90)
+                    .withEndAction(() -> btnPower.animate().scaleX(1f).scaleY(1f)
+                            .setDuration(420).setInterpolator(new OvershootInterpolator(2.1f)).start())
+                    .start();
+        }
+        if (powerInnerPlate != null) {
+            powerInnerPlate.animate().cancel();
+            powerInnerPlate.animate().scaleX(0.86f).scaleY(0.86f).setDuration(90)
+                    .withEndAction(() -> powerInnerPlate.animate().scaleX(1f).scaleY(1f)
+                            .setDuration(450).setInterpolator(new OvershootInterpolator(2.4f)).start())
+                    .start();
+        }
+        if (ivKey != null) {
+            ivKey.animate().cancel();
+            ivKey.setRotation(-18f);
+            ivKey.animate().rotation(0f).setDuration(460)
+                    .setInterpolator(new OvershootInterpolator(2.0f)).start();
+        }
+        if (vShockwave1 != null) {
+            vShockwave1.animate().cancel();
+            vShockwave1.setBackground(roundedBg(Color.TRANSPARENT, burstColor, 999));
+            vShockwave1.setScaleX(0.72f);
+            vShockwave1.setScaleY(0.72f);
+            vShockwave1.setAlpha(0.95f);
+            vShockwave1.animate().scaleX(1.30f).scaleY(1.30f).alpha(0f).setDuration(680).start();
+        }
+        if (vShockwave2 != null) {
+            vShockwave2.animate().cancel();
+            int secondary = burstColor == ROSE ? ROSE : CYAN;
+            vShockwave2.setBackground(roundedBg(Color.TRANSPARENT, secondary, 999));
+            vShockwave2.setScaleX(0.72f);
+            vShockwave2.setScaleY(0.72f);
+            vShockwave2.setAlpha(0.82f);
+            vShockwave2.animate().scaleX(1.38f).scaleY(1.38f).alpha(0f)
+                    .setStartDelay(110).setDuration(780).start();
+        }
+    }
+
+    private void setReactorEffects(boolean pulse, long orbitDurationMs, int accentColor, int innerColor, boolean ecoMode) {
         boolean isActiveTone = accentColor == EMERALD;
         if (vPulseRing != null) {
             vPulseRing.setBackground(roundedBg(Color.TRANSPARENT, accentColor, 999));
             if (pulse) {
+                long pulseDur = ecoMode ? 2400L : 1050L;
+                float minA = ecoMode ? 0.30f : 0.20f;
+                float maxA = ecoMode ? 0.68f : 0.92f;
                 if (pulseAnim == null) {
-                    pulseAnim = ObjectAnimator.ofFloat(vPulseRing, "alpha", 0.18f, 0.88f);
-                    pulseAnim.setDuration(1050);
+                    pulseAnim = ObjectAnimator.ofFloat(vPulseRing, "alpha", minA, maxA);
                     pulseAnim.setRepeatMode(ValueAnimator.REVERSE);
                     pulseAnim.setRepeatCount(ValueAnimator.INFINITE);
+                } else {
+                    pulseAnim.setFloatValues(minA, maxA);
                 }
+                if (pulseAnim.getDuration() != pulseDur) pulseAnim.setDuration(pulseDur);
                 if (!pulseAnim.isRunning()) pulseAnim.start();
             } else {
                 if (pulseAnim != null && pulseAnim.isRunning()) pulseAnim.cancel();
-                vPulseRing.setAlpha(isActiveTone ? 0.50f : 0.28f);
+                vPulseRing.setAlpha(isActiveTone ? 0.50f : 0.26f);
+            }
+        }
+        if (vCoreHalo != null) {
+            vCoreHalo.setBackground(makeCoreHaloDrawable(accentColor));
+            if (pulse) {
+                long haloDur = ecoMode ? 2200L : 1100L;
+                float minH = ecoMode ? 0.28f : 0.38f;
+                float maxH = ecoMode ? 0.56f : 0.88f;
+                if (corePulseAnim == null) {
+                    corePulseAnim = ObjectAnimator.ofFloat(vCoreHalo, "alpha", minH, maxH);
+                    corePulseAnim.setRepeatMode(ValueAnimator.REVERSE);
+                    corePulseAnim.setRepeatCount(ValueAnimator.INFINITE);
+                } else {
+                    corePulseAnim.setFloatValues(minH, maxH);
+                }
+                if (corePulseAnim.getDuration() != haloDur) corePulseAnim.setDuration(haloDur);
+                if (!corePulseAnim.isRunning()) corePulseAnim.start();
+            } else {
+                if (corePulseAnim != null && corePulseAnim.isRunning()) corePulseAnim.cancel();
+                vCoreHalo.setAlpha(0f);
+            }
+        }
+        if (vRadarSweep != null) {
+            if (orbitDurationMs > 0) {
+                vRadarSweep.setBackground(makeRadarSweepDrawable(accentColor, innerColor));
+                vRadarSweep.setAlpha(ecoMode ? 0.38f : 0.72f);
+                long radarDur = ecoMode ? 9500L : 3400L;
+                if (radarAnim == null) {
+                    radarAnim = ObjectAnimator.ofFloat(vRadarSweep, "rotation", 0f, 360f);
+                    radarAnim.setInterpolator(new LinearInterpolator());
+                    radarAnim.setRepeatCount(ValueAnimator.INFINITE);
+                }
+                if (radarAnim.getDuration() != radarDur) radarAnim.setDuration(radarDur);
+                if (!radarAnim.isRunning()) radarAnim.start();
+            } else {
+                if (radarAnim != null && radarAnim.isRunning()) radarAnim.cancel();
+                vRadarSweep.setAlpha(0f);
             }
         }
         if (ivOrbitalRing != null) {
             if (isActiveTone) ivOrbitalRing.clearColorFilter();
             else ivOrbitalRing.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
             if (orbitDurationMs > 0) {
-                ivOrbitalRing.setAlpha(0.95f);
+                ivOrbitalRing.setAlpha(ecoMode ? 0.88f : 0.96f);
                 if (orbitAnim == null) {
                     orbitAnim = ObjectAnimator.ofFloat(ivOrbitalRing, "rotation", 0f, 360f);
                     orbitAnim.setInterpolator(new LinearInterpolator());
@@ -1759,8 +1900,8 @@ public class MainActivity extends Activity {
             if (isActiveTone) ivInnerOrbit.clearColorFilter();
             else ivInnerOrbit.setColorFilter(innerColor, PorterDuff.Mode.SRC_IN);
             if (orbitDurationMs > 0) {
-                ivInnerOrbit.setAlpha(0.78f);
-                long ccwDur = Math.max(2400L, (long) (orbitDurationMs * 1.35f));
+                ivInnerOrbit.setAlpha(ecoMode ? 0.74f : 0.84f);
+                long ccwDur = Math.max(2400L, (long) (orbitDurationMs * 1.38f));
                 if (innerOrbitAnim == null) {
                     innerOrbitAnim = ObjectAnimator.ofFloat(ivInnerOrbit, "rotation", 360f, 0f);
                     innerOrbitAnim.setInterpolator(new LinearInterpolator());
@@ -1779,7 +1920,7 @@ public class MainActivity extends Activity {
             if (isActiveTone) ivMicroRing.clearColorFilter();
             else ivMicroRing.setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
             if (orbitDurationMs > 0) {
-                ivMicroRing.setAlpha(0.68f);
+                ivMicroRing.setAlpha(ecoMode ? 0.64f : 0.76f);
                 long fastDur = Math.max(1800L, (long) (orbitDurationMs * 0.68f));
                 if (microOrbitAnim == null) {
                     microOrbitAnim = ObjectAnimator.ofFloat(ivMicroRing, "rotation", 0f, 360f);
@@ -1799,8 +1940,8 @@ public class MainActivity extends Activity {
             if (isActiveTone) ivHarmonicRing.clearColorFilter();
             else ivHarmonicRing.setColorFilter(innerColor, PorterDuff.Mode.SRC_IN);
             if (orbitDurationMs > 0) {
-                ivHarmonicRing.setAlpha(0.60f);
-                long harmDur = Math.max(2600L, (long) (orbitDurationMs * 1.65f));
+                ivHarmonicRing.setAlpha(ecoMode ? 0.58f : 0.72f);
+                long harmDur = Math.max(2600L, (long) (orbitDurationMs * 1.62f));
                 if (harmonicOrbitAnim == null) {
                     harmonicOrbitAnim = ObjectAnimator.ofFloat(ivHarmonicRing, "rotation", 360f, 0f);
                     harmonicOrbitAnim.setInterpolator(new LinearInterpolator());
@@ -1848,7 +1989,7 @@ public class MainActivity extends Activity {
             tvKeyLabel.setText("ACTIVAR");
             tvKeyLabel.setTextColor(TEXT_PRIMARY);
             tvKeyLabel.setBackground(roundedBg(Color.parseColor("#241222"), Color.parseColor("#61253B"), 999));
-            setReactorEffects(false, 0, ROSE, Color.parseColor("#7A2B45"));
+            setReactorEffects(false, 0, ROSE, Color.parseColor("#7A2B45"), false);
             ivTopKey.setColorFilter(ROSE, PorterDuff.Mode.SRC_IN);
             tvTopKey.setText("SIN LLAVE");
             tvTopKey.setTextColor(ROSE);
@@ -1873,7 +2014,7 @@ public class MainActivity extends Activity {
             tvKeyLabel.setText(timedOut ? "RECONECTAR" : "CONECTANDO");
             tvKeyLabel.setTextColor(AMBER);
             tvKeyLabel.setBackground(roundedBg(Color.parseColor("#241B0E"), Color.parseColor("#664818"), 999));
-            setReactorEffects(!timedOut && !saver, (timedOut || saver) ? 0 : 2400, AMBER, CYAN);
+            setReactorEffects(!timedOut, timedOut ? 0 : (saver ? 12000 : 2400), AMBER, CYAN, saver);
             ivTopKey.setColorFilter(AMBER, PorterDuff.Mode.SRC_IN);
             tvTopKey.setText(timedOut ? "RECONECTAR" : "INICIANDO");
             tvTopKey.setTextColor(AMBER);
@@ -1894,7 +2035,7 @@ public class MainActivity extends Activity {
             tvKeyLabel.setText("ACTIVA");
             tvKeyLabel.setTextColor(EMERALD);
             tvKeyLabel.setBackground(roundedBg(Color.parseColor("#082B24"), Color.parseColor("#00E68A"), 999));
-            setReactorEffects(!saver, saver ? 0 : 9000, EMERALD, CYAN);
+            setReactorEffects(true, saver ? 24000 : 8500, EMERALD, CYAN, saver);
             ivTopKey.clearColorFilter();
             tvTopKey.setText("LLAVE ACTIVA");
             tvTopKey.setTextColor(EMERALD);
