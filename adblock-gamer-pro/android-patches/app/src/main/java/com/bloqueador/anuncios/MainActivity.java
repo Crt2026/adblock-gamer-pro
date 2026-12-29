@@ -51,7 +51,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Interfaz nativa Cyber-Reactor v7.5 (2027 Ultra) sincronizada con la Web App y 30 DNS. */
+/** Interfaz nativa Cyber-Reactor v7.6 (2027 Anti-Drop + Zero-Ads) sincronizada con la Web App y 36 DNS. */
 public class MainActivity extends Activity {
 
     private static final int REQ_VPN = 42;
@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
     private final TextView[] navLabels = new TextView[4];
     private int activeTab = 0;
 
-    // Header & Protection tab (Cyber-Reactor v7.5 Ultra — 4-ring HUD + Radar Sweep + Shockwave)
+    // Header & Protection tab (Cyber-Reactor v7.6 Ultra — 4-ring HUD + Radar Sweep + Shockwave)
     private TextView tvTopNet, tvTopKey, tvTopUptime;
     private LinearLayout topKeyBox, btnPower, powerOuterBezel, powerInnerPlate, alertBanner;
     private View vPulseRing, vRadarSweep, vShockwave1, vShockwave2, vCoreHalo;
@@ -343,7 +343,7 @@ public class MainActivity extends Activity {
         titleRow.addView(brand);
 
         TextView ver = new TextView(this);
-        ver.setText("· v7.5");
+        ver.setText("· v7.6");
         ver.setTextSize(12);
         ver.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         ver.setTextColor(CYAN);
@@ -395,7 +395,7 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    // --------------------------------------------------------- TAB 1: PROTECCIÓN (CYBER-REACTOR v7.5)
+    // --------------------------------------------------------- TAB 1: PROTECCIÓN (CYBER-REACTOR v7.6)
 
     private LinearLayout buildProtectionTab() {
         LinearLayout root = tabContainer();
@@ -403,16 +403,16 @@ public class MainActivity extends Activity {
         LinearLayout hero = cardBox(16, 13);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        // Clean unboxed live TUN0 telemetry line matching Web v7.5
+        // Clean unboxed live TUN0 telemetry line matching Web v7.6
         tvTopUptime = new TextView(this);
-        tvTopUptime.setText("TUN0 · EN ESPERA · v7.5");
+        tvTopUptime.setText("TUN0 · EN ESPERA · v7.6");
         tvTopUptime.setTextSize(10.5f);
         tvTopUptime.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         tvTopUptime.setTextColor(TEXT_MUTED);
         tvTopUptime.setPadding(0, dp(2), 0, dp(6));
         hero.addView(tvTopUptime);
 
-        // 4-Ring Cyber-Reactor v7.5 Ultra Stage
+        // 4-Ring Cyber-Reactor v7.6 Ultra Stage
         FrameLayout powerStage = new FrameLayout(this);
         int stageSize = dp(236);
         LinearLayout.LayoutParams stageLp = new LinearLayout.LayoutParams(stageSize, stageSize);
@@ -1995,7 +1995,7 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(ROSE);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#24111B"), Color.parseColor("#5C2032"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 DETENIDO · v7.5");
+                tvTopUptime.setText("TUN0 DETENIDO · v7.6");
                 tvTopUptime.setTextColor(ROSE);
             }
         } else if (!real) {
@@ -2020,7 +2020,7 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(AMBER);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#241B0E"), Color.parseColor("#664818"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 SINCRONIZANDO · v7.5");
+                tvTopUptime.setText("TUN0 SINCRONIZANDO · v7.6");
                 tvTopUptime.setTextColor(AMBER);
             }
         } else {
@@ -2041,7 +2041,7 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(EMERALD);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#082B24"), Color.parseColor("#00E68A"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 EN LÍNEA · " + formatUptime() + " · v7.5");
+                tvTopUptime.setText("TUN0 EN LÍNEA · " + formatUptime() + " · v7.6");
                 tvTopUptime.setTextColor(EMERALD);
             }
         }
@@ -2491,7 +2491,7 @@ public class MainActivity extends Activity {
                     ? new Notification.Builder(this, chId)
                     : new Notification.Builder(this);
             b.setSmallIcon(R.drawable.ic_stat_shield)
-                    .setContentTitle("Adblock Gamer Pro v7.5")
+                    .setContentTitle("Adblock Gamer Pro v7.6")
                     .setContentText("Notificaciones Cyber-Reactor funcionando correctamente")
                     .setContentIntent(pi)
                     .setAutoCancel(true);

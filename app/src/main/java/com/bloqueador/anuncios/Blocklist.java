@@ -19,7 +19,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
-/** Lista de dominios publicitarios orientada a juegos móviles y apps Android (v7.5 · 2027 Ultra). */
+/** Lista de dominios publicitarios orientada a juegos móviles y apps Android (v7.6 · 2027 Anti-Drop + Zero-Ads). */
 public final class Blocklist {
 
     public static final String PREFS = "bloqueo_prefs";
@@ -32,6 +32,8 @@ public final class Blocklist {
     public static final String KEY_AUTO_START = "auto_start";
     public static final String KEY_DNS_PROVIDER = "dns_provider";
     public static final String KEY_DNS_MIGRATED_32 = "dns_migrated_32";
+    public static final String KEY_DNS_MIGRATED_76 = "dns_migrated_76";
+    public static final String KEY_CUSTOM_DNS = "custom_dns";
     public static final String KEY_META_BLOCK = "meta_block";
     public static final String KEY_NOTIFY_BLOCKS = "notify_blocks";
     public static final String KEY_BLOCK_ALL = "block_all";
@@ -116,21 +118,86 @@ public final class Blocklist {
         "tremorhub.com", "teads.tv", "taboola.com", "outbrain.com",
         "revcontent.com", "mgid.com", "propellerads.com", "kargo.com",
         "flurry.com", "adjust.com", "kochava.com", "singular.net", "tenjin.io", "branch.io",
-        // DoH / DoT (impide que apps o WebView salten el filtro DNS)
+        // DoH / DoT (impide que apps, Chrome o WebView salten el filtro DNS)
         "dns.google", "dns.google.com", "dns64.dns.google",
         "cloudflare-dns.com", "chrome.cloudflare-dns.com",
         "1dot1dot1dot1.cloudflare-dns.com", "security.cloudflare-dns.com",
         "family.cloudflare-dns.com", "mozilla.cloudflare-dns.com",
         "dns.quad9.net", "dns9.quad9.net", "dns10.quad9.net", "dns11.quad9.net",
-        "doh.opendns.com", "dns.adguard.com", "dns.adguard-dns.com",
-        "family.adguard-dns.com", "doh.libredns.gr", "doh.cleanbrowsing.org",
+        "doh.opendns.com", "familyshield.opendns.com",
+        "dns.adguard.com", "dns.adguard-dns.com", "unfiltered.adguard-dns.com",
+        "family.adguard-dns.com", "doh.libredns.gr", "dot.libredns.gr",
+        "doh.cleanbrowsing.org", "security-filter-dns.cleanbrowsing.org",
+        "adult-filter-dns.cleanbrowsing.org", "family-filter-dns.cleanbrowsing.org",
         "dns.nextdns.io", "dns1.nextdns.io", "dns2.nextdns.io",
         "dns.switch.ch", "dns.mullvad.net", "adblock.dns.mullvad.net",
         "all.dns.mullvad.net", "extended.dns.mullvad.net", "base.dns.mullvad.net",
-        "p2.freedns.controld.com", "freedns.controld.com", "dns.controld.com",
-        "dot.nl.ahadns.net", "zero.dns0.eu", "family-filter-dns.cleanbrowsing.org",
+        "family.dns.mullvad.net",
+        "p1.freedns.controld.com", "p2.freedns.controld.com", "p3.freedns.controld.com",
+        "freedns.controld.com", "dns.controld.com", "family.freedns.controld.com",
+        "dot.nl.ahadns.net", "zero.dns0.eu",
         "x-oisd.freedns.controld.com", "x-hagezi-tif.freedns.controld.com",
-        "x-adguard.freedns.controld.com", "x-stevenblack.freedns.controld.com"
+        "x-hagezi-pro.freedns.controld.com", "x-hagezi-proplus.freedns.controld.com",
+        "x-hagezi-ultimate.freedns.controld.com",
+        "x-adguard.freedns.controld.com", "x-stevenblack.freedns.controld.com",
+        "protective.joindns4.eu", "child.joindns4.eu", "noads.joindns4.eu",
+        "child-noads.joindns4.eu", "unfiltered.joindns4.eu",
+        "protected.canadianshield.cira.ca", "family.canadianshield.cira.ca",
+        "private.canadianshield.cira.ca",
+        "dnsforge.de", "clean.dnsforge.de", "hard.dnsforge.de",
+        "sky.rethinkdns.com", "doh.dns.sb", "dns.sb", "doh.tiar.app",
+        "dns.digitale-gesellschaft.ch", "doh.ffmuc.net", "dot.ffmuc.net",
+        "dns.alternate-dns.com", "dns.twnic.tw",
+        // Nuevos SDKs de anuncios en juegos y apps 2026-2027
+        "admob.com", "admob.googleapis.com", "ade.googlesyndication.com",
+        "static.googlesyndication.com", "ad.googlesyndication.com", "s2.2mdn.net",
+        "stats.g.doubleclick.net", "cm.g.doubleclick.net", "fls.doubleclick.net",
+        "m.doubleclick.net", "google-analytics.com", "ssl.google-analytics.com",
+        "region1.google-analytics.com", "region1.app-measurement.com",
+        "a4.applovin.com", "assets.applovin.com", "b.applovin.com", "d.applvn.com",
+        "edge.applovin.com", "event.applovin.com", "events.applovin.com",
+        "imp.applovin.com", "md.applovin.com", "ms4.applovin.com",
+        "prod-ms.applovin.com", "res.applovin.com", "vid.applovin.com", "sdk.applovin.com",
+        "adserver.unityads.unity3d.com", "cdn-highwinds.unityads.unity3d.com",
+        "events.mz.unity3d.com", "publisher-config.unityads.unity3d.com",
+        "webview-assets.unityads.unity3d.com", "unityads.unitychina.cn",
+        "init.ironsource.mobi", "outcome-ssp.supersonicads.com",
+        "outcome-v2.supersonicads.com", "ow.supersonicads.com",
+        "ssp.ironsource.com", "rv-mobile.supersonicads.com",
+        "logs.ironsource.com", "config.ironsrc.mobi",
+        "api-access.pangolin-sdk-toutiao.com", "api-access.pangolin-sdk-toutiao-b.com",
+        "is.snssdk.com", "log.snssdk.com", "mon.snssdk.com",
+        "analytics.byteoversea.com", "mcs-va.tiktokv.com", "mcs-sg.tiktokv.com",
+        "ads.kuaishou.com", "open.e.kuaishou.com",
+        "gdt.qq.com", "mi.gdt.qq.com", "e.qq.com", "c.gdt.qq.com",
+        "v.gdt.qq.com", "t.gdt.qq.com", "sdk.e.qq.com", "pgdt.gtimg.cn",
+        "ad.bigosg.net", "ssp.bigoad.com", "adn.rayjump.com", "hb.rayjump.com",
+        "configure.rayjump.com", "analytics.mintegral.net", "api.mintegral.net",
+        "config.vungle.com", "report.api.vungle.com", "cdn-lb.vungle.com", "ingest.vungle.com",
+        "api.liftoff.io", "ads.liftoff.io", "click.liftoff.io",
+        "adserver.moloco.com", "event-api.moloco.com", "sdkapi.moloco.com",
+        "live.chartboost.com", "da.chartboost.com", "ssp.chartboost.com",
+        "metrics.chartboost.com", "events.chartboost.com",
+        "telemetry.inmobi.com", "supply.inmobicdn.net",
+        "info.startappservice.com", "init.startappservice.com", "req.startappservice.com",
+        "dtsdk.digitalturbine.com", "api.fyber.com", "event.fyber.com",
+        "wv.inner-active.mobi", "cdn2.inner-active.mobi",
+        "ads.meta.com", "tr.facebook.com", "connect.facebook.net",
+        "ads-twitter.com", "ads-api.x.com", "analytics.twitter.com",
+        "ads.snapchat.com", "mads.amazon-adsystem.com", "c.amazon-adsystem.com",
+        "events.reddit.com", "alb.reddit.com", "ad.reddit.com",
+        "ads-fa.spotify.com", "log.spotify.com", "adeventtracker.spotify.com",
+        "analytics.spotify.com", "ads.twitch.tv",
+        // Popups, redirecciones y offerwalls 2027
+        "popcash.net", "exoclick.com", "juicyads.com", "trafficjunky.com",
+        "trafficstars.com", "clickadu.com", "adsterra.com",
+        "highperformanceformat.com", "effectivegatecpm.com", "profitablegatecpm.com",
+        "hilltopads.com", "monetag.com", "alwingulla.com", "pushground.com",
+        "richads.com", "evadav.com", "galaksion.com", "a-ads.com", "admaven.com",
+        "bitmedia.io", "coinzilla.com", "tapresearch.com", "bitlabs.ai",
+        "ayetstudios.com", "adgem.com", "offertoro.com", "lootably.com",
+        "torox.io", "adjoe.io", "playtimeads.com", "iasds01.com", "media.net",
+        "contextual.media.net", "adcash.com", "realsrv.com", "topcreativeformat.com"
     };
 
     /** v7.0 - "Bloqueo total de anuncios (de todo)": almacenado sin duplicar los 204k dominios base. */
@@ -228,17 +295,26 @@ public final class Blocklist {
 
     private static final Set<String> VIDEO_AD_SET = buildDomainSet(VIDEO_AD_DOMAINS);
 
-    /** v7.0 - Telemetría OEM / anuncios del sistema en HONOR, MagicOS, Huawei, Xiaomi y Oppo. */
+    /** v7.6 - Telemetría OEM / anuncios del sistema en HONOR, MagicOS, Huawei, Xiaomi, Oppo, Vivo, Samsung y Transsion. */
     private static final String[] HONOR_TELEMETRY_DOMAINS = {
         "metrics-drcn.dt.hihonorcloud.com", "metrics-dre.dt.hihonorcloud.com",
         "metrics-dra.dt.hihonorcloud.com", "logservice.hihonorcloud.com",
-        "adx-drcn.op.hihonorcloud.com", "events-drcn.op.hihonorcloud.com",
-        "metrics.data.hicloud.com", "metrics1.data.hicloud.com",
-        "metrics2.data.hicloud.com", "logservice.hicloud.com",
-        "adx-fra.op.hicloud.com", "events.op.hicloud.com",
+        "adx-drcn.op.hihonorcloud.com", "adx-dre.op.hihonorcloud.com",
+        "adx-dra.op.hihonorcloud.com", "events-drcn.op.hihonorcloud.com",
+        "events-dre.op.hihonorcloud.com", "metrics.data.hicloud.com",
+        "metrics1.data.hicloud.com", "metrics2.data.hicloud.com",
+        "logservice.hicloud.com", "adx-fra.op.hicloud.com",
+        "events.op.hicloud.com", "ads.huawei.com", "pps-api.hicloud.com",
         "ads.xiaomi.com", "ad.xiaomi.com", "sdkconfig.ad.xiaomi.com",
+        "api.ad.xiaomi.com", "global.ad.xiaomi.com", "ad.intl.xiaomi.com",
+        "zeus.ad.xiaomi.com", "tracker.xiaomi.com", "mistat.xiaomi.com",
         "tracking.intl.miui.com", "data.mistat.xiaomi.com",
-        "adx.ads.oppomobile.com", "ads.heytapmobile.com"
+        "adx.ads.oppomobile.com", "adsfs.oppomobile.com", "ck.ads.oppomobile.com",
+        "data.ads.oppomobile.com", "ads.heytapmobile.com",
+        "adreq.vivo.com.cn", "adlog.vivo.com.cn", "vcardsdkservice.vivo.com.cn",
+        "samsungads.com", "config.samsungads.com", "events.samsungads.com",
+        "lcprd1.samsungcloudsolution.net", "log-config.samsungacr.com",
+        "ads.infinix.com", "ads.tecno.com", "ads.transsion.com", "ads.realme.com"
     };
 
     private static final Set<String> HONOR_TELEMETRY_SET = buildDomainSet(HONOR_TELEMETRY_DOMAINS);
@@ -476,13 +552,16 @@ public final class Blocklist {
 
     public static void refresh() { ASSET_SET = null; }
 
-    /** Descarga y combina HaGeZi Multi Pro (muy potente en juegos) + StevenBlack. */
+    /** v7.6 (2027): 5 fuentes reales combinadas (HaGeZi Pro++, OISD Big, AdGuard DNS, 1Hosts Lite, StevenBlack). */
     public static int download(Context c) {
-        Set<String> merged = new HashSet<>(260000);
-        fetchInto("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/pro.txt", merged);
+        Set<String> merged = new HashSet<>(380000);
+        fetchInto("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/pro.plus.txt", merged);
         if (merged.size() < 120000) {
             fetchInto("https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/pro.txt", merged);
         }
+        fetchInto("https://big.oisd.nl/domainswild2", merged);
+        fetchInto("https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt", merged);
+        fetchInto("https://badmojr.github.io/1Hosts/Lite/domains.txt", merged);
         fetchInto("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts", merged);
         if (merged.size() < 20000) return -1;
 
@@ -514,13 +593,14 @@ public final class Blocklist {
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(45000);
             conn.setRequestMethod("GET");
-            conn.setRequestProperty("User-Agent", "AdblockGamerPro/7.5");
+            conn.setRequestProperty("User-Agent", "AdblockGamerPro/7.6");
             if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return;
             try (InputStream in = conn.getInputStream();
                  BufferedReader br = new BufferedReader(
                          new InputStreamReader(in, StandardCharsets.UTF_8), 65536)) {
                 String line;
                 while ((line = br.readLine()) != null) {
+                    if (out.size() >= 420000) break;
                     String host = extractHost(line);
                     if (host != null && !host.startsWith("localhost")) {
                         out.add(host);
@@ -536,20 +616,28 @@ public final class Blocklist {
     private static String extractHost(String line) {
         if (line == null) return null;
         String s = line.trim();
-        if (s.isEmpty() || s.startsWith("#") || s.startsWith("!")) return null;
-        int i = s.indexOf('#');
-        if (i >= 0) s = s.substring(0, i).trim();
+        if (s.isEmpty() || s.startsWith("#") || s.startsWith("!") || s.startsWith("@@") || s.startsWith("/")) {
+            return null;
+        }
+        int hashIdx = s.indexOf('#');
+        if (hashIdx >= 0) s = s.substring(0, hashIdx).trim();
         if (s.isEmpty()) return null;
-        if (s.startsWith("||") && s.endsWith("^")) {
-            s = s.substring(2, s.length() - 1);
+        if (s.startsWith("||")) {
+            s = s.substring(2);
+            int mod = s.indexOf('$');
+            if (mod >= 0) s = s.substring(0, mod);
+            int caret = s.indexOf('^');
+            if (caret >= 0) s = s.substring(0, caret);
+            int slash = s.indexOf('/');
+            if (slash >= 0) return null; // ignorar reglas por ruta para no bloquear todo el dominio
         }
         String[] parts = s.split("\\s+");
         String raw = parts.length >= 2 && (parts[0].equals("0.0.0.0") || parts[0].equals("127.0.0.1") || parts[0].equals("::"))
                 ? parts[1]
                 : (parts.length == 1 ? parts[0] : null);
-        if (raw == null) return null;
+        if (raw == null || raw.contains("*") || raw.contains("$") || raw.contains(":")) return null;
         String host = norm(raw);
-        return host.contains(".") ? host : null;
+        return host.contains(".") && !host.endsWith(".") ? host : null;
     }
 
     private Blocklist() {}

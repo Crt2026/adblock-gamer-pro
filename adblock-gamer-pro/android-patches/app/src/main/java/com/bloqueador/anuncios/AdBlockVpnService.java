@@ -32,6 +32,7 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -44,13 +45,16 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
-/** Servicio VPN v7.5 (2027 Ultra): anti-desconexión 24/7, ahorro de batería, 30 DNS DoT/DoH, video-ads y HONOR. */
+/** Servicio VPN v7.6 (2027 Anti-Drop + Zero-Ads): caché DNS TTL, circuit-breaker, pool 160 hilos, 36 DNS y cero fugas Meta/DoH. */
 public class AdBlockVpnService extends VpnService {
 
     public static final String ACTION_START = "com.bloqueador.anuncios.START";
@@ -72,21 +76,30 @@ public class AdBlockVpnService extends VpnService {
         "157.240.0.0", "31.13.0.0", "185.60.216.0",
         "129.134.0.0", "179.60.192.0"
     };
+    // Solo excluimos WhatsApp para no cortar llamadas VoIP; Facebook/Instagram SÍ pasan por el bloqueador de anuncios.
     private static final String[] META_APPS = {
-        "com.facebook.katana", "com.facebook.orca", "com.facebook.lite",
-        "com.instagram.android", "com.whatsapp", "com.whatsapp.w4b",
-        "com.facebook.appmanager", "com.facebook.services", "com.facebook.system"
+        "com.whatsapp", "com.whatsapp.w4b"
     };
     private static final java.util.List<String> RECENT =
             new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private static final String[] RESOLVER_IPS = {
         "1.1.1.1", "1.0.0.1", "1.1.1.2", "1.0.0.2", "1.1.1.3", "1.0.0.3",
-        "8.8.8.8", "8.8.4.4", "9.9.9.9", "149.112.112.112",
-        "208.67.222.222", "208.67.220.220", "64.6.64.6", "64.6.65.6",
-        "185.228.168.9", "185.228.169.9", "76.76.19.19", "95.85.95.85",
+        "8.8.8.8", "8.8.4.4", "9.9.9.9", "9.9.9.10", "9.9.9.11",
+        "149.112.112.9", "149.112.112.10", "149.112.112.11", "149.112.112.112",
+        "208.67.222.222", "208.67.220.220", "208.67.222.123", "208.67.220.123",
+        "64.6.64.6", "64.6.65.6", "223.5.5.5", "223.6.6.6", "119.29.29.29",
+        "185.228.168.9", "185.228.169.9", "185.228.168.10", "185.228.169.10",
+        "185.228.168.168", "185.228.169.168", "76.76.19.19", "76.223.122.150", "95.85.95.85",
+        "94.140.14.14", "94.140.15.15", "94.140.14.15", "94.140.15.16",
         "94.140.14.140", "94.140.14.141", "45.90.28.0", "45.90.30.0",
-        "185.222.222.222", "194.242.2.2", "194.242.2.3"
+        "185.222.222.222", "45.11.45.11", "185.95.218.42", "185.95.218.43",
+        "194.242.2.2", "194.242.2.3", "194.242.2.4", "194.242.2.5", "194.242.2.6", "194.242.2.9",
+        "86.54.11.1", "86.54.11.2", "86.54.11.11", "86.54.11.211",
+        "86.54.11.12", "86.54.11.13", "86.54.11.213",
+        "176.9.93.198", "176.9.1.117", "49.12.222.213", "88.198.122.154",
+        "49.12.43.208", "49.12.223.2", "149.112.121.10", "149.112.121.20", "149.112.121.30",
+        "149.112.122.10", "149.112.122.20", "149.112.122.30"
     };
     private static final Set<Integer> RESOLVER_INT_SET = buildResolverSet();
 
@@ -108,7 +121,10 @@ public class AdBlockVpnService extends VpnService {
     private static final String CLIENT_IP = "10.233.233.2";
     private static final String CLIENT_IP6 = "fd00:233::2";
     private static final int MSS = 1220;
-    private static final int MAX_TCP_CONNS = 256;
+    private static final int MAX_TCP_CONNS = 384;
+    private static final int MAX_DNS_CACHE = 512;
+    private static final long DNS_CACHE_TTL_MS = 90_000L;
+    private static final long ENCRYPTED_RETRY_WINDOW_MS = 20_000L;
 
     private ParcelFileDescriptor vpnFd;
     private FileInputStream input;
@@ -127,13 +143,19 @@ public class AdBlockVpnService extends VpnService {
     private volatile int lastNotifPackets = -1;
 
     private final Handler notifHandler = new Handler(Looper.getMainLooper());
+    private volatile Network pendingNet = null;
     private final Runnable networkRebindRunnable = new Runnable() {
         @Override public void run() {
             if (!running) return;
-            try { setUnderlyingNetworks(null); } catch (Exception ignored) {}
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+                    Network n = pendingNet;
+                    setUnderlyingNetworks(n != null ? new Network[]{n} : null);
+                }
+            } catch (Exception ignored) {}
             rebindDnsUpstream();
             useSecondary = false;
-            useEncryptedDns = false;
+            encryptedUntilMs = 0L;
             udpMisses.set(0);
         }
     };
@@ -167,6 +189,7 @@ public class AdBlockVpnService extends VpnService {
     private final ConcurrentHashMap<String, TcpConn> tcpMap = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, UdpFlow> udpFlows = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Integer, ClientInfo> dnsClients = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, CacheEntry> dnsCache = new ConcurrentHashMap<>();
     private final AtomicInteger nextDnsId = new AtomicInteger(100);
     private final AtomicInteger udpMisses = new AtomicInteger(0);
     private volatile DatagramSocket dnsUpstream;
@@ -185,24 +208,35 @@ public class AdBlockVpnService extends VpnService {
     private boolean blockAll;
     private boolean antiDisconnect;
     private volatile boolean batterySaver = true;
-    private String upstreamPrimary = "76.76.2.32";
-    private String upstreamSecondary = "76.76.10.32";
-    private String upstreamDotHost = "x-oisd.freedns.controld.com";
+    private String upstreamPrimary = "76.76.2.2";
+    private String upstreamSecondary = "94.140.14.14";
+    private String upstreamDotHost = "p2.freedns.controld.com";
     private volatile boolean useSecondary = false;
-    private volatile boolean useEncryptedDns = false;
+    private volatile long encryptedUntilMs = 0L;
+
+    private static final class CacheEntry {
+        final byte[] payload;
+        final long expiresAt;
+        CacheEntry(byte[] payload, long expiresAt) {
+            this.payload = payload;
+            this.expiresAt = expiresAt;
+        }
+    }
 
     private static final class ClientInfo {
         final int ip;
         final int port;
         final int dnsIp;
         final int origId;
+        final String cacheKey;
         final long ts;
 
-        ClientInfo(int ip, int port, int dnsIp, int origId) {
+        ClientInfo(int ip, int port, int dnsIp, int origId, String cacheKey) {
             this.ip = ip;
             this.port = port;
             this.dnsIp = dnsIp;
             this.origId = origId;
+            this.cacheKey = cacheKey;
             this.ts = System.currentTimeMillis();
         }
     }
@@ -237,6 +271,7 @@ public class AdBlockVpnService extends VpnService {
                 metaBlock = p.getBoolean(Blocklist.KEY_META_BLOCK, true);
                 antiDisconnect = p.getBoolean(Blocklist.KEY_ANTI_DISCONNECT, true);
                 batterySaver = p.getBoolean(Blocklist.KEY_BATTERY_SAVER, true);
+                dnsCache.clear();
                 syncWakeLock();
             });
             return START_STICKY;
@@ -373,7 +408,7 @@ public class AdBlockVpnService extends VpnService {
                         + " bloqueados | " + PACKETS_READ.get() + " paquetes"
                 : "Conectando túnel Cyber-Reactor...";
         b.setSmallIcon(R.drawable.ic_stat_shield)
-                .setContentTitle("Adblock Gamer Pro v7.5")
+                .setContentTitle("Adblock Gamer Pro v7.6")
                 .setContentText(txt)
                 .setContentIntent(pi)
                 .setOngoing(true)
@@ -406,14 +441,30 @@ public class AdBlockVpnService extends VpnService {
             notifyBlocks = p.getBoolean(Blocklist.KEY_NOTIFY_BLOCKS, true);
             antiDisconnect = p.getBoolean(Blocklist.KEY_ANTI_DISCONNECT, true);
             batterySaver = p.getBoolean(Blocklist.KEY_BATTERY_SAVER, true);
-            DnsProviders.Provider prov = DnsProviders.get(
-                    p.getInt(Blocklist.KEY_DNS_PROVIDER, DnsProviders.DEFAULT));
-            upstreamPrimary = prov.primary;
-            upstreamSecondary = prov.secondary.isEmpty() ? prov.primary : prov.secondary;
-            upstreamDotHost = prov.dotHost == null ? "" : prov.dotHost;
+            // Migración única v7.6: evita quedar pegado en controld_oisd (3) o Mullvad retirado (8/24/25)
+            // que causaban timeouts en UDP/53 y desconexiones continuas.
+            int provIdx = p.getInt(Blocklist.KEY_DNS_PROVIDER, DnsProviders.DEFAULT);
+            if (!p.getBoolean(Blocklist.KEY_DNS_MIGRATED_76, false)) {
+                if (provIdx == 3 || provIdx == 8 || provIdx == 24 || provIdx == 25) {
+                    provIdx = DnsProviders.DEFAULT; // Control D p2 (76.76.2.2) activo UDP+DoH 0.0.0.0
+                    p.edit().putInt(Blocklist.KEY_DNS_PROVIDER, provIdx)
+                            .putBoolean(Blocklist.KEY_DNS_MIGRATED_76, true).apply();
+                } else {
+                    p.edit().putBoolean(Blocklist.KEY_DNS_MIGRATED_76, true).apply();
+                }
+            }
+            DnsProviders.Provider prov = DnsProviders.get(provIdx);
+            String customDns = p.getString(Blocklist.KEY_CUSTOM_DNS, "");
+            boolean validCustom = customDns != null && isIpv4(customDns.trim());
+            upstreamPrimary = validCustom ? customDns.trim() : prov.primary;
+            upstreamSecondary = validCustom ? "76.76.2.2"
+                    : (prov.secondary.isEmpty() || prov.secondary.equals(prov.primary)
+                            ? "94.140.14.14" : prov.secondary);
+            upstreamDotHost = validCustom ? "" : (prov.dotHost == null ? "" : prov.dotHost);
             useSecondary = false;
-            useEncryptedDns = false;
+            encryptedUntilMs = 0L;
             udpMisses.set(0);
+            dnsCache.clear();
             activeNetHandle = -1L;
 
             // Dual-Stack sin addDnsServer(IPv6) fantasma para evitar que Android marque el túnel sin DNS.
@@ -423,6 +474,9 @@ public class AdBlockVpnService extends VpnService {
                     .addAddress(CLIENT_IP6, 64)
                     .setMtu(1280)
                     .addDnsServer(DNS_IP);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                builder.setMetered(false);
+            }
 
             builder.addRoute("::", 0);
 
@@ -460,9 +514,12 @@ public class AdBlockVpnService extends VpnService {
             lastNotifPackets = -1;
             enterForeground(true);
 
-            dnsExecutor = Executors.newFixedThreadPool(6);
-            connectExecutor = Executors.newFixedThreadPool(8);
-            relayExecutor = Executors.newFixedThreadPool(24);
+            dnsExecutor = Executors.newFixedThreadPool(12);
+            connectExecutor = Executors.newFixedThreadPool(16);
+            relayExecutor = new ThreadPoolExecutor(
+                    16, 160, 45L, TimeUnit.SECONDS,
+                    new LinkedBlockingQueue<>(64),
+                    new ThreadPoolExecutor.DiscardPolicy());
             initDnsUpstream();
             registerNetworkWatcher();
             notifHandler.removeCallbacks(notifTicker);
@@ -476,12 +533,33 @@ public class AdBlockVpnService extends VpnService {
             running = false;
             starting = false;
             SERVICE_RUNNING.set(false);
-            STARTED_AT_MS = 0L;
             releaseWakeLock();
-            p.edit().putBoolean(Blocklist.KEY_ENABLED, false).apply();
-            stopForeground(true);
-            stopSelf();
+            boolean missingPerm = VpnService.prepare(this) != null;
+            if (userStopped || missingPerm) {
+                STARTED_AT_MS = 0L;
+                p.edit().putBoolean(Blocklist.KEY_ENABLED, false).apply();
+                stopForeground(true);
+                stopSelf();
+            } else {
+                // Error transitorio (cambio Wi-Fi/4G o wake): NO apagar la llave, reintentar automáticamente.
+                scheduleRestart(2500);
+            }
         }
+    }
+
+    private static boolean isIpv4(String s) {
+        if (s == null || s.isEmpty()) return false;
+        String[] parts = s.split("\\.");
+        if (parts.length != 4) return false;
+        for (String pt : parts) {
+            try {
+                int v = Integer.parseInt(pt);
+                if (v < 0 || v > 255) return false;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void registerNetworkWatcher() {
@@ -506,9 +584,10 @@ public class AdBlockVpnService extends VpnService {
         if (h == activeNetHandle) return;
         boolean hadPrevious = activeNetHandle != -1L;
         activeNetHandle = h;
+        pendingNet = network;
         if (hadPrevious) {
             notifHandler.removeCallbacks(networkRebindRunnable);
-            notifHandler.postDelayed(networkRebindRunnable, 1500);
+            notifHandler.postDelayed(networkRebindRunnable, 1200);
         }
     }
 
@@ -516,16 +595,23 @@ public class AdBlockVpnService extends VpnService {
         long now = System.currentTimeMillis();
         for (Map.Entry<String, TcpConn> entry : tcpMap.entrySet()) {
             TcpConn c = entry.getValue();
-            if (!c.alive || now - c.lastActiveMs > 90000) {
+            if (!c.alive || now - c.lastActiveMs > 180000) {
                 c.close();
                 tcpMap.remove(entry.getKey());
             }
         }
         for (Map.Entry<String, UdpFlow> entry : udpFlows.entrySet()) {
             UdpFlow u = entry.getValue();
-            if (!u.alive || now - u.lastActiveMs > 35000) {
+            if (!u.alive || now - u.lastActiveMs > 30000) {
                 u.close();
                 udpFlows.remove(entry.getKey());
+            }
+        }
+        if (dnsCache.size() > MAX_DNS_CACHE) {
+            for (Map.Entry<String, CacheEntry> e : dnsCache.entrySet()) {
+                if (now >= e.getValue().expiresAt || dnsCache.size() > MAX_DNS_CACHE) {
+                    dnsCache.remove(e.getKey());
+                }
             }
         }
     }
@@ -697,8 +783,12 @@ public class AdBlockVpnService extends VpnService {
                     && getSharedPreferences(Blocklist.PREFS, MODE_PRIVATE)
                             .getBoolean(Blocklist.KEY_ENABLED, false)
                     && VpnService.prepare(this) == null;
-            stopVpn(true);
+            stopVpn(false);
             if (recover) scheduleRestart(1200);
+            else {
+                stopForeground(true);
+                stopSelf();
+            }
         }
     }
 
@@ -730,6 +820,7 @@ public class AdBlockVpnService extends VpnService {
                         if (ci == null) continue;
                         byte[] payload = Arrays.copyOfRange(dp.getData(), dp.getOffset(),
                                 dp.getOffset() + dp.getLength());
+                        cacheDnsResponse(ci.cacheKey, payload);
                         DnsUtils.setId(payload, ci.origId);
                         writeOut(PacketUtils.udp(ci.dnsIp, ci.ip, 53, ci.port, payload));
                     } catch (Exception e) {
@@ -741,6 +832,22 @@ public class AdBlockVpnService extends VpnService {
         } catch (Exception e) {
             dnsUpstream = null;
         }
+    }
+
+    private void cacheDnsResponse(String cacheKey, byte[] resp) {
+        if (cacheKey == null || resp == null || resp.length < 12) return;
+        int rcode = resp[3] & 0x0F;
+        if (rcode != 0 && rcode != 3) return;
+        if (dnsCache.size() >= MAX_DNS_CACHE) {
+            long now = System.currentTimeMillis();
+            for (Map.Entry<String, CacheEntry> e : dnsCache.entrySet()) {
+                if (now >= e.getValue().expiresAt || dnsCache.size() >= MAX_DNS_CACHE) {
+                    dnsCache.remove(e.getKey());
+                    if (dnsCache.size() < MAX_DNS_CACHE - 64) break;
+                }
+            }
+        }
+        dnsCache.put(cacheKey, new CacheEntry(resp.clone(), System.currentTimeMillis() + DNS_CACHE_TTL_MS));
     }
 
     private void pruneOldDns() {
@@ -756,10 +863,12 @@ public class AdBlockVpnService extends VpnService {
             }
         }
         if (expired > 0) {
-            if (udpMisses.addAndGet(expired) >= 3) {
-                useEncryptedDns = true;
-            }
+            // Primero rota a DNS secundario UDP (más rápido); solo entra a DoT/DoH 20s si siguen cayendo consultas.
             useSecondary = !useSecondary;
+            if (udpMisses.addAndGet(expired) >= 5) {
+                encryptedUntilMs = now + ENCRYPTED_RETRY_WINDOW_MS;
+                udpMisses.set(0);
+            }
         }
     }
 
@@ -804,17 +913,31 @@ public class AdBlockVpnService extends VpnService {
 
         if (host != null && qt == 1) TrafficLog.add(host, false);
         int origId = DnsUtils.u16(query, 0);
+        String cacheKey = host != null ? (host.toLowerCase(Locale.ROOT) + ":" + qt) : null;
 
-        if (useEncryptedDns && dnsExecutor != null) {
-            dnsExecutor.execute(() -> sendEncryptedDns(query, ip.src, ip.srcPort, ip.dst, origId));
+        if (cacheKey != null) {
+            CacheEntry cached = dnsCache.get(cacheKey);
+            if (cached != null) {
+                if (System.currentTimeMillis() < cached.expiresAt) {
+                    byte[] copy = cached.payload.clone();
+                    DnsUtils.setId(copy, origId);
+                    writeOut(PacketUtils.udp(ip.dst, ip.src, 53, ip.srcPort, copy));
+                    return;
+                }
+                dnsCache.remove(cacheKey);
+            }
+        }
+
+        if (System.currentTimeMillis() < encryptedUntilMs && dnsExecutor != null) {
+            dnsExecutor.execute(() -> sendEncryptedDns(query, ip.src, ip.srcPort, ip.dst, origId, cacheKey));
             return;
         }
 
         if (dnsUpstream == null) initDnsUpstream();
         if (dnsUpstream == null) {
             if (dnsExecutor != null) {
-                useEncryptedDns = true;
-                dnsExecutor.execute(() -> sendEncryptedDns(query, ip.src, ip.srcPort, ip.dst, origId));
+                encryptedUntilMs = System.currentTimeMillis() + ENCRYPTED_RETRY_WINDOW_MS;
+                dnsExecutor.execute(() -> sendEncryptedDns(query, ip.src, ip.srcPort, ip.dst, origId, cacheKey));
             }
             return;
         }
@@ -822,7 +945,7 @@ public class AdBlockVpnService extends VpnService {
         pruneOldDns();
         int mappedId = nextDnsId.getAndIncrement() & 0xFFFF;
         if (mappedId == 0) mappedId = nextDnsId.getAndIncrement() & 0xFFFF;
-        dnsClients.put(mappedId, new ClientInfo(ip.src, ip.srcPort, ip.dst, origId));
+        dnsClients.put(mappedId, new ClientInfo(ip.src, ip.srcPort, ip.dst, origId, cacheKey));
         DnsUtils.setId(query, mappedId);
 
         String target = useSecondary ? upstreamSecondary : upstreamPrimary;
@@ -832,24 +955,27 @@ public class AdBlockVpnService extends VpnService {
         } catch (Exception e) {
             useSecondary = !useSecondary;
             try {
-                InetAddress dest = InetAddress.getByName(upstreamSecondary);
+                InetAddress dest = InetAddress.getByName("76.76.2.2".equals(target) ? "94.140.14.14" : "76.76.2.2");
                 dnsUpstream.send(new DatagramPacket(query, query.length, dest, 53));
             } catch (Exception ignored) {
                 dnsClients.remove(mappedId);
                 if (dnsExecutor != null) {
                     DnsUtils.setId(query, origId);
-                    useEncryptedDns = true;
-                    dnsExecutor.execute(() -> sendEncryptedDns(query, ip.src, ip.srcPort, ip.dst, origId));
+                    encryptedUntilMs = System.currentTimeMillis() + ENCRYPTED_RETRY_WINDOW_MS;
+                    dnsExecutor.execute(() -> sendEncryptedDns(query, ip.src, ip.srcPort, ip.dst, origId, cacheKey));
                 }
             }
         }
     }
 
-    private void sendEncryptedDns(byte[] query, int clientIp, int clientPort, int dnsIp, int origId) {
-        String sni = upstreamDotHost.isEmpty() ? "dns.adguard-dns.com" : upstreamDotHost;
-        String ip = upstreamDotHost.isEmpty() ? "94.140.14.14" : upstreamPrimary;
+    private void sendEncryptedDns(byte[] query, int clientIp, int clientPort, int dnsIp, int origId, String cacheKey) {
+        String sni = upstreamDotHost.isEmpty() ? "p2.freedns.controld.com" : upstreamDotHost;
+        String ip = upstreamDotHost.isEmpty() ? "76.76.2.2" : upstreamPrimary;
         byte[] resp = queryDot(ip, sni, query);
         if (resp == null) resp = queryDoh(ip, sni, dohPathFor(sni), query);
+        if (resp == null && !"76.76.2.2".equals(ip)) {
+            resp = queryDoh("76.76.2.2", "p2.freedns.controld.com", "/p2", query);
+        }
         if (resp == null && !"94.140.14.14".equals(ip)) {
             resp = queryDot("94.140.14.14", "dns.adguard-dns.com", query);
         }
@@ -857,6 +983,7 @@ public class AdBlockVpnService extends VpnService {
             resp = queryDoh("94.140.14.14", "dns.adguard-dns.com", "/dns-query", query);
         }
         if (resp != null && resp.length >= 12) {
+            cacheDnsResponse(cacheKey, resp);
             DnsUtils.setId(resp, origId);
             writeOut(PacketUtils.udp(dnsIp, clientIp, 53, clientPort, resp));
         }
@@ -882,8 +1009,8 @@ public class AdBlockVpnService extends VpnService {
         try {
             raw = new Socket();
             protect(raw);
-            raw.connect(new InetSocketAddress(ip, 853), 3500);
-            raw.setSoTimeout(3500);
+            raw.connect(new InetSocketAddress(ip, 853), 2200);
+            raw.setSoTimeout(2400);
             ssl = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
                     .createSocket(raw, sniHost, 853, true);
             ssl.startHandshake();
@@ -914,8 +1041,8 @@ public class AdBlockVpnService extends VpnService {
         try {
             raw = new Socket();
             protect(raw);
-            raw.connect(new InetSocketAddress(ip, 443), 4000);
-            raw.setSoTimeout(4000);
+            raw.connect(new InetSocketAddress(ip, 443), 2600);
+            raw.setSoTimeout(2800);
             String sni = host.endsWith(".freedns.controld.com") ? "freedns.controld.com" : host;
             ssl = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
                     .createSocket(raw, sni, 443, true);
@@ -1351,7 +1478,7 @@ public class AdBlockVpnService extends VpnService {
                 s.connect(new InetSocketAddress(
                         PacketUtils.ipToString(serverIp), serverPort), 6000);
                 s.setTcpNoDelay(true);
-                s.setSoTimeout(90000);
+                s.setSoTimeout(180000);
                 OutputStream os = s.getOutputStream();
                 synchronized (TcpConn.this) {
                     if (!alive || !running) {
@@ -1410,6 +1537,14 @@ public class AdBlockVpnService extends VpnService {
                             serverSent = (serverSent + chunk) & 0xFFFFFFFFL;
                             offset += chunk;
                         }
+                    } catch (SocketTimeoutException e) {
+                        if (!alive) break;
+                        int sq = (int) ((serverIsn + 1 + serverSent) & 0xFFFFFFFFL);
+                        writeOut(PacketUtils.tcp(serverIp, clientIp, serverPort, clientPort,
+                                sq, (int) expectedClientSeq,
+                                PacketUtils.FLAG_FIN | PacketUtils.FLAG_ACK, null, 0));
+                        serverSent = (serverSent + 1) & 0xFFFFFFFFL;
+                        break;
                     } catch (Exception e) {
                         if (!alive) break;
                         sendRstFromServer();
