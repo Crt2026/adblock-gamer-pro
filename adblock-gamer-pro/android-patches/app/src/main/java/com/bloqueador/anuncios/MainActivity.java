@@ -51,7 +51,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Interfaz nativa Cyber-Reactor v7.7 (2027 Anti-Drop + Zero-Ads) sincronizada con la Web App y 36 DNS. */
+/** Interfaz nativa Cyber-Reactor v7.8 (Turbo Speed + Zero-Ads) sincronizada con la Web App y 36 DNS. */
 public class MainActivity extends Activity {
 
     private static final int REQ_VPN = 42;
@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
     private final TextView[] navLabels = new TextView[4];
     private int activeTab = 0;
 
-    // Header & Protection tab (Cyber-Reactor v7.6 Ultra — 4-ring HUD + Radar Sweep + Shockwave)
+    // Header & Protection tab (Cyber-Reactor v7.8 Turbo — 4-ring HUD + Radar Sweep + Shockwave)
     private TextView tvTopNet, tvTopKey, tvTopUptime;
     private LinearLayout topKeyBox, btnPower, powerOuterBezel, powerInnerPlate, alertBanner;
     private View vPulseRing, vRadarSweep, vShockwave1, vShockwave2, vCoreHalo;
@@ -119,6 +119,8 @@ public class MainActivity extends Activity {
     private int lastSyncedDnsPos = -1;
     private long enabledAt = 0;
     private long lastAutoStartAt = 0;
+    private int cachedDomainCount = -1;
+    private int tickCount = 0;
 
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
@@ -166,6 +168,7 @@ public class MainActivity extends Activity {
 
     private void autoUpdateListIfNeeded() {
         int before = Blocklist.count(this);
+        cachedDomainCount = before;
         boolean refreshed77 = prefs.getBoolean(Blocklist.KEY_BLOCKLIST_77_REFRESHED, false);
         if (before >= 140000 && refreshed77) return;
         new Thread(() -> {
@@ -173,9 +176,10 @@ public class MainActivity extends Activity {
             if (n > 0) {
                 prefs.edit().putBoolean(Blocklist.KEY_BLOCKLIST_77_REFRESHED, true).apply();
                 handler.post(() -> {
+                    int after = Blocklist.count(MainActivity.this);
+                    cachedDomainCount = after;
                     reloadRules();
                     refresh();
-                    int after = Blocklist.count(MainActivity.this);
                     if (tvRules != null) tvRules.setText(Blocklist.stats(MainActivity.this));
                     if (tvUpdateStatus != null) {
                         tvUpdateStatus.setText("Base activa: " + String.format("%,d", after) + " dominios");
@@ -352,7 +356,7 @@ public class MainActivity extends Activity {
         titleRow.addView(brand);
 
         TextView ver = new TextView(this);
-        ver.setText("· v7.7");
+        ver.setText("· v7.8");
         ver.setTextSize(12);
         ver.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         ver.setTextColor(CYAN);
@@ -404,7 +408,7 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    // --------------------------------------------------------- TAB 1: PROTECCIÓN (CYBER-REACTOR v7.6)
+    // --------------------------------------------------------- TAB 1: PROTECCIÓN (CYBER-REACTOR v7.8)
 
     private LinearLayout buildProtectionTab() {
         LinearLayout root = tabContainer();
@@ -412,16 +416,16 @@ public class MainActivity extends Activity {
         LinearLayout hero = cardBox(16, 13);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        // Clean unboxed live TUN0 telemetry line matching Web v7.6
+        // Clean unboxed live TUN0 telemetry line matching Web v7.8
         tvTopUptime = new TextView(this);
-        tvTopUptime.setText("TUN0 · EN ESPERA · v7.7");
+        tvTopUptime.setText("TUN0 · EN ESPERA · v7.8");
         tvTopUptime.setTextSize(10.5f);
         tvTopUptime.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         tvTopUptime.setTextColor(TEXT_MUTED);
         tvTopUptime.setPadding(0, dp(2), 0, dp(6));
         hero.addView(tvTopUptime);
 
-        // 4-Ring Cyber-Reactor v7.6 Ultra Stage
+        // 4-Ring Cyber-Reactor v7.8 Turbo Stage
         FrameLayout powerStage = new FrameLayout(this);
         int stageSize = dp(236);
         LinearLayout.LayoutParams stageLp = new LinearLayout.LayoutParams(stageSize, stageSize);
@@ -1701,11 +1705,12 @@ public class MainActivity extends Activity {
             int n = Blocklist.download(this);
             handler.post(() -> {
                 if (n > 0) {
+                    cachedDomainCount = Blocklist.count(this);
                     reloadRules();
                     refresh();
                     if (tvRules != null) tvRules.setText(Blocklist.stats(this));
                     if (tvUpdateStatus != null) {
-                        tvUpdateStatus.setText("Actualizada: " + String.format("%,d", Blocklist.count(this)) + " dominios");
+                        tvUpdateStatus.setText("Actualizada: " + String.format("%,d", cachedDomainCount) + " dominios");
                     }
                     toast("Lista actualizada: " + String.format("%,d", n) + " dominios");
                 } else {
@@ -2012,7 +2017,7 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(ROSE);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#24111B"), Color.parseColor("#5C2032"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 DETENIDO · v7.7");
+                tvTopUptime.setText("TUN0 DETENIDO · v7.8");
                 tvTopUptime.setTextColor(ROSE);
             }
         } else if (!real) {
@@ -2037,7 +2042,7 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(AMBER);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#241B0E"), Color.parseColor("#664818"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 SINCRONIZANDO · v7.7");
+                tvTopUptime.setText("TUN0 SINCRONIZANDO · v7.8");
                 tvTopUptime.setTextColor(AMBER);
             }
         } else {
@@ -2058,7 +2063,7 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(EMERALD);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#082B24"), Color.parseColor("#00E68A"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 EN LÍNEA · " + formatUptime() + " · v7.7");
+                tvTopUptime.setText("TUN0 EN LÍNEA · " + formatUptime() + " · v7.8");
                 tvTopUptime.setTextColor(EMERALD);
             }
         }
@@ -2094,7 +2099,11 @@ public class MainActivity extends Activity {
 
         int blocked = AdBlockVpnService.DNS_BLOCKED.get() + AdBlockVpnService.SNI_BLOCKED.get();
         int queries = blocked + AdBlockVpnService.QUIC_DROPPED.get();
-        int domains = Blocklist.count(this);
+        if (cachedDomainCount < 0 || tickCount % 10 == 0) {
+            cachedDomainCount = Blocklist.count(this);
+        }
+        tickCount++;
+        int domains = cachedDomainCount;
 
         tvAds.setText(String.format("%,d", blocked));
         tvQueries.setText(String.format("%,d", queries));
@@ -2323,6 +2332,7 @@ public class MainActivity extends Activity {
     }
 
     private void reloadRules() {
+        cachedDomainCount = -1;
         sendServiceAction(AdBlockVpnService.ACTION_RELOAD);
     }
 
@@ -2515,7 +2525,7 @@ public class MainActivity extends Activity {
                     ? new Notification.Builder(this, chId)
                     : new Notification.Builder(this);
             b.setSmallIcon(R.drawable.ic_stat_shield)
-                    .setContentTitle("Adblock Gamer Pro v7.7")
+                    .setContentTitle("Adblock Gamer Pro v7.8")
                     .setContentText("Notificaciones Cyber-Reactor funcionando correctamente")
                     .setContentIntent(pi)
                     .setAutoCancel(true);

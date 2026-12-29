@@ -45,7 +45,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -54,7 +54,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
-/** Servicio VPN v7.7 (2027 Anti-Drop + Zero-Ads): default AdGuard DNS (UDP+DoT+DoH), caché TTL, DoH-first Control D y 5 listas completas. */
+/** Servicio VPN v7.8 (Turbo Speed + Zero-Ads): pools elásticos SynchronousQueue sin colas congeladas, caché O(1), buffers TCP 64KB y AdGuard DNS. */
 public class AdBlockVpnService extends VpnService {
 
     public static final String ACTION_START = "com.bloqueador.anuncios.START";
@@ -121,9 +121,10 @@ public class AdBlockVpnService extends VpnService {
     private static final String CLIENT_IP = "10.233.233.2";
     private static final String CLIENT_IP6 = "fd00:233::2";
     private static final int MSS = 1220;
-    private static final int MAX_TCP_CONNS = 384;
-    private static final int MAX_DNS_CACHE = 512;
-    private static final long DNS_CACHE_TTL_MS = 90_000L;
+    private static final int MAX_TCP_CONNS = 512;
+    private static final int MAX_DNS_CACHE = 1024;
+    private static final int MAX_BLOCK_CACHE = 2048;
+    private static final long DNS_CACHE_TTL_MS = 180_000L;
     private static final long ENCRYPTED_RETRY_WINDOW_MS = 20_000L;
 
     private ParcelFileDescriptor vpnFd;
@@ -190,6 +191,7 @@ public class AdBlockVpnService extends VpnService {
     private final ConcurrentHashMap<String, UdpFlow> udpFlows = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Integer, ClientInfo> dnsClients = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, CacheEntry> dnsCache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Boolean> blockDecisionCache = new ConcurrentHashMap<>();
     private final AtomicInteger nextDnsId = new AtomicInteger(100);
     private final AtomicInteger udpMisses = new AtomicInteger(0);
     private volatile DatagramSocket dnsUpstream;
@@ -272,6 +274,7 @@ public class AdBlockVpnService extends VpnService {
                 antiDisconnect = p.getBoolean(Blocklist.KEY_ANTI_DISCONNECT, true);
                 batterySaver = p.getBoolean(Blocklist.KEY_BATTERY_SAVER, true);
                 dnsCache.clear();
+                blockDecisionCache.clear();
                 syncWakeLock();
             });
             return START_STICKY;
@@ -408,7 +411,7 @@ public class AdBlockVpnService extends VpnService {
                         + " bloqueados | " + PACKETS_READ.get() + " paquetes"
                 : "Conectando túnel Cyber-Reactor...";
         b.setSmallIcon(R.drawable.ic_stat_shield)
-                .setContentTitle("Adblock Gamer Pro v7.7")
+                .setContentTitle("Adblock Gamer Pro v7.8")
                 .setContentText(txt)
                 .setContentIntent(pi)
                 .setOngoing(true)
@@ -467,6 +470,7 @@ public class AdBlockVpnService extends VpnService {
             encryptedUntilMs = 0L;
             udpMisses.set(0);
             dnsCache.clear();
+            blockDecisionCache.clear();
             activeNetHandle = -1L;
 
             // Dual-Stack sin addDnsServer(IPv6) fantasma para evitar que Android marque el túnel sin DNS.
@@ -516,11 +520,18 @@ public class AdBlockVpnService extends VpnService {
             lastNotifPackets = -1;
             enterForeground(true);
 
-            dnsExecutor = Executors.newFixedThreadPool(12);
-            connectExecutor = Executors.newFixedThreadPool(16);
+            // Pools elásticos con SynchronousQueue: cero colas congeladas al abrir feeds con 40+ imágenes simultáneas.
+            dnsExecutor = new ThreadPoolExecutor(
+                    8, 48, 30L, TimeUnit.SECONDS,
+                    new SynchronousQueue<>(),
+                    new ThreadPoolExecutor.DiscardPolicy());
+            connectExecutor = new ThreadPoolExecutor(
+                    16, 128, 30L, TimeUnit.SECONDS,
+                    new SynchronousQueue<>(),
+                    new ThreadPoolExecutor.DiscardPolicy());
             relayExecutor = new ThreadPoolExecutor(
-                    16, 160, 45L, TimeUnit.SECONDS,
-                    new LinkedBlockingQueue<>(64),
+                    32, 384, 30L, TimeUnit.SECONDS,
+                    new SynchronousQueue<>(),
                     new ThreadPoolExecutor.DiscardPolicy());
             initDnsUpstream();
             registerNetworkWatcher();
@@ -881,7 +892,7 @@ public class AdBlockVpnService extends VpnService {
         byte[] query = Arrays.copyOfRange(p, off, off + len);
         String host = DnsUtils.questionName(query, query.length);
         int qt = DnsUtils.qtype(query, query.length);
-        boolean blocked = host != null && rules != null && rules.isBlocked(host);
+        boolean blocked = host != null && isHostBlockedCached(host);
 
         if (blocked) {
             logBlock(host);
@@ -1151,11 +1162,11 @@ public class AdBlockVpnService extends VpnService {
         String flowKey = ip.src + ":" + ip.srcPort;
         UdpFlow flow = udpFlows.get(flowKey);
         if (flow == null || !flow.alive) {
-            if (udpFlows.size() > 120) {
+            if (udpFlows.size() > 200) {
                 for (Map.Entry<String, UdpFlow> entry : udpFlows.entrySet()) {
                     entry.getValue().close();
                     udpFlows.remove(entry.getKey());
-                    if (udpFlows.size() <= 80) break;
+                    if (udpFlows.size() <= 120) break;
                 }
             }
             flow = new UdpFlow(flowKey, ip.src, ip.srcPort);
@@ -1185,7 +1196,7 @@ public class AdBlockVpnService extends VpnService {
             if (rx == null || rx.isShutdown()) return false;
             try {
                 socket = new DatagramSocket(0);
-                socket.setSoTimeout(30000);
+                socket.setSoTimeout(15000);
                 protect(socket);
                 rx.execute(() -> {
                     byte[] buf = new byte[4096];
@@ -1397,7 +1408,7 @@ public class AdBlockVpnService extends VpnService {
                 if (host == null) host = extractHttpHost(hb);
 
                 if (host != null) {
-                    boolean isBlk = rules != null && rules.isBlocked(host);
+                    boolean isBlk = isHostBlockedCached(host);
                     TrafficLog.add(host, isBlk);
                     if (isBlk) {
                         logBlock(host);
@@ -1485,8 +1496,10 @@ public class AdBlockVpnService extends VpnService {
                 s = new Socket();
                 protect(s);
                 s.connect(new InetSocketAddress(
-                        PacketUtils.ipToString(serverIp), serverPort), 6000);
+                        PacketUtils.ipToString(serverIp), serverPort), 3500);
                 s.setTcpNoDelay(true);
+                try { s.setReceiveBufferSize(65536); } catch (Exception ignored) {}
+                try { s.setSendBufferSize(65536); } catch (Exception ignored) {}
                 s.setSoTimeout(180000);
                 OutputStream os = s.getOutputStream();
                 synchronized (TcpConn.this) {
@@ -1522,7 +1535,7 @@ public class AdBlockVpnService extends VpnService {
                 return;
             }
             rx.execute(() -> {
-                byte[] b = new byte[8192];
+                byte[] b = new byte[16384];
                 while (alive && running && socket != null) {
                     try {
                         int n = socket.getInputStream().read(b);
@@ -1570,6 +1583,17 @@ public class AdBlockVpnService extends VpnService {
             pendingWrites.clear();
             if (socket != null) try { socket.close(); } catch (Exception ignored) {}
         }
+    }
+
+    private boolean isHostBlockedCached(String host) {
+        if (host == null || rules == null) return false;
+        String key = host.toLowerCase(Locale.ROOT);
+        Boolean cached = blockDecisionCache.get(key);
+        if (cached != null) return cached;
+        boolean res = rules.isBlocked(key);
+        if (blockDecisionCache.size() >= MAX_BLOCK_CACHE) blockDecisionCache.clear();
+        blockDecisionCache.put(key, res);
+        return res;
     }
 
     public static boolean isRunning(Context c) {

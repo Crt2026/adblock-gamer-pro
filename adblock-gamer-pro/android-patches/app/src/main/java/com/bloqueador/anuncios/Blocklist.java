@@ -19,7 +19,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
-/** Lista de dominios publicitarios orientada a juegos móviles y apps Android (v7.7 · 2027 Anti-Drop + Zero-Ads). */
+/** Lista de dominios publicitarios orientada a juegos móviles y apps Android (v7.8 · Turbo Speed + Zero-Ads). */
 public final class Blocklist {
 
     public static final String PREFS = "bloqueo_prefs";
@@ -352,7 +352,7 @@ public final class Blocklist {
         if (ASSET_SET != null) return ASSET_SET;
         synchronized (Blocklist.class) {
             if (ASSET_SET != null) return ASSET_SET;
-            Set<String> set = new HashSet<>(180000);
+            Set<String> set = new HashSet<>(600000);
             for (String b : BUILTIN) set.add(norm(b));
             try {
                 File downloaded = new File(c.getFilesDir(), "ad_domains.txt");
@@ -453,11 +453,11 @@ public final class Blocklist {
             return false;
         }
 
-        /** Heurística agresiva: subdominios tipo ads.*, ad.*, adx.*, track.*, metrics.*, etc. */
+        /** Heurística rápida sin regex split(): subdominios tipo ads.*, ad.*, adx.*, track.*, metrics.*, etc. */
         private static boolean isLikelyAdHost(String h) {
-            String[] labels = h.split("\\.");
-            if (labels.length < 2) return false;
-            String l0 = labels[0];
+            int dot = h.indexOf('.');
+            if (dot <= 0) return false;
+            String l0 = h.substring(0, dot);
             return l0.equals("ads") || l0.equals("ad") || l0.equals("adv")
                     || l0.equals("adx") || l0.equals("adserver")
                     || l0.equals("adservice") || l0.equals("analytics")
@@ -603,7 +603,7 @@ public final class Blocklist {
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(45000);
             conn.setRequestMethod("GET");
-            conn.setRequestProperty("User-Agent", "AdblockGamerPro/7.7");
+            conn.setRequestProperty("User-Agent", "AdblockGamerPro/7.8");
             if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return;
             try (InputStream in = conn.getInputStream();
                  BufferedReader br = new BufferedReader(

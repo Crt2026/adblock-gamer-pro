@@ -10,8 +10,8 @@ android {
         applicationId 'com.bloqueador.anuncios'
         minSdk 24
         targetSdk 34
-        versionCode 24
-        versionName '7.7'
+        versionCode 25
+        versionName '7.8'
     }
 
     // Keystore fijo para que las actualizaciones se instalen encima de versiones anteriores
