@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Catálogo unificado de proveedores DNS — Adblock Gamer Pro v7.6 (Edición 2027 Anti-Drop).
+ * Catálogo unificado de proveedores DNS — Adblock Gamer Pro v7.7 (Edición 2027 Anti-Drop + Zero-Ads).
  * Sincronizado 1:1 con src/data/adblockRules.ts y server.ts (36 proveedores).
- * DEFAULT = 2 (Control D p2 · 76.76.2.2) porque responde rápido por UDP/53 y DoH bloqueando anuncios (0.0.0.0).
+ * DEFAULT = 0 (AdGuard DNS · 94.140.14.14) verificado bloqueando Emochi/BidMachine/AdMob (0.0.0.0) por UDP+DoT+DoH.
  */
 public final class DnsProviders {
 
@@ -35,9 +35,9 @@ public final class DnsProviders {
         new Provider("adguard_family", "AdGuard Familiar",
                 "94.140.14.15", "94.140.15.16", "family.adguard-dns.com",
                 "Ads + protección familiar y contenido adulto (activo 2027)"),
-        new Provider("controld", "Control D Ads + Malware (recomendado)",
+        new Provider("controld", "Control D Ads + Malware (DoH)",
                 "76.76.2.2", "76.76.10.2", "p2.freedns.controld.com",
-                "Ultra rápido (UDP + DoH 0.0.0.0) contra ads y malware"),
+                "Muy bueno por DoH (61ms); UDP/53 y DoT pueden dar timeout en algunas redes"),
         new Provider("controld_oisd", "Control D + OISD (solo DoH/DoT)",
                 "76.76.2.32", "76.76.10.32", "x-oisd.freedns.controld.com",
                 "OISD Full por DoH/DoT (sin UDP/53 directo en Control D)"),
@@ -139,7 +139,7 @@ public final class DnsProviders {
                 "Bloqueo estricto UDP + DoH (0.0.0.0) sin registros desde Alemania")
     };
 
-    public static final int DEFAULT = 2;
+    public static final int DEFAULT = 0; // AdGuard DNS (94.140.14.14) — bloquea anuncios/Emochi/BidMachine por UDP+DoT+DoH
 
     public static Provider get(int index) {
         if (index < 0 || index >= ALL.length) return ALL[DEFAULT];

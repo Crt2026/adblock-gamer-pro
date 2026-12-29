@@ -19,7 +19,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
-/** Lista de dominios publicitarios orientada a juegos móviles y apps Android (v7.6 · 2027 Anti-Drop + Zero-Ads). */
+/** Lista de dominios publicitarios orientada a juegos móviles y apps Android (v7.7 · 2027 Anti-Drop + Zero-Ads). */
 public final class Blocklist {
 
     public static final String PREFS = "bloqueo_prefs";
@@ -33,6 +33,8 @@ public final class Blocklist {
     public static final String KEY_DNS_PROVIDER = "dns_provider";
     public static final String KEY_DNS_MIGRATED_32 = "dns_migrated_32";
     public static final String KEY_DNS_MIGRATED_76 = "dns_migrated_76";
+    public static final String KEY_DNS_MIGRATED_77 = "dns_migrated_77";
+    public static final String KEY_BLOCKLIST_77_REFRESHED = "blocklist_77_refreshed";
     public static final String KEY_CUSTOM_DNS = "custom_dns";
     public static final String KEY_META_BLOCK = "meta_block";
     public static final String KEY_NOTIFY_BLOCKS = "notify_blocks";
@@ -84,9 +86,15 @@ public final class Blocklist {
         "mollyflow.com", "mmtk.mollyflow.com", "mmds.mollyflow.com",
         "anythinktech.com", "toponad.com", "tradplusad.com", "tradplus.com",
         "adtiming.com", "openmediation.com", "tappx.com",
-        // Dominios camuflados / rotativos vistos en Emochi y SDKs móviles
+        // Dominios camuflados / rotativos vistos en Emochi y SDKs móviles (BidMachine / Appodeal)
         "thecatmachine.com", "x.thecatmachine.com",
         "blueduckredapple.com", "x.blueduckredapple.com",
+        "everestop.io", "x.everestop.io", "everestop.com", "x.everestop.com",
+        "data-ingestion.emochi.com", "ads.emochi.com", "ad.emochi.com",
+        "adx.emochi.com", "track.emochi.com", "tracking.emochi.com",
+        "events.emochi.com", "metrics.emochi.com", "analytics.emochi.com",
+        "telemetry.emochi.com", "ads.flowgpt.com", "analytics.flowgpt.com",
+        "telemetry.flowgpt.com", "events.flowgpt.com", "data-ingestion.flowgpt.com",
         "appsflyersdk.com", "launches.appsflyersdk.com", "inapps.appsflyersdk.com",
         "attr.appsflyersdk.com", "cdn-settings.appsflyersdk.com",
         // Bigo / BidMachine / Appodeal / HyprMX / Ogury / Start.io / Digital Turbine
@@ -473,6 +481,7 @@ public final class Blocklist {
                     || h.contains(".blueduckredapple.") || h.contains(".applovin.")
                     || h.contains(".applvn.") || h.contains(".pangle.")
                     || h.contains(".bidmachine.") || h.contains(".unityads.")
+                    || h.contains(".everestop.") || h.contains(".appodeal.")
                     || h.contains(".ironsrc.") || h.contains(".ironsource.")
                     || h.contains(".vungle.") || h.contains(".doubleclick.")
                     || h.contains(".googlesyndication.") || h.contains(".googleadservices.")
@@ -552,16 +561,17 @@ public final class Blocklist {
 
     public static void refresh() { ASSET_SET = null; }
 
-    /** v7.6 (2027): 5 fuentes reales combinadas (HaGeZi Pro++, OISD Big, AdGuard DNS, 1Hosts Lite, StevenBlack). */
+    /** v7.7 (2027): AdGuard DNS Filter primero (ads in-app/móviles), luego HaGeZi Pro++, 1Hosts Lite, OISD Big y StevenBlack. */
     public static int download(Context c) {
-        Set<String> merged = new HashSet<>(380000);
+        Set<String> merged = new HashSet<>(520000);
+        fetchInto("https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt", merged);
+        int beforeHagezi = merged.size();
         fetchInto("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/pro.plus.txt", merged);
-        if (merged.size() < 120000) {
+        if (merged.size() - beforeHagezi < 100000) {
             fetchInto("https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/pro.txt", merged);
         }
-        fetchInto("https://big.oisd.nl/domainswild2", merged);
-        fetchInto("https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt", merged);
         fetchInto("https://badmojr.github.io/1Hosts/Lite/domains.txt", merged);
+        fetchInto("https://big.oisd.nl/domainswild2", merged);
         fetchInto("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts", merged);
         if (merged.size() < 20000) return -1;
 
@@ -593,14 +603,14 @@ public final class Blocklist {
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(45000);
             conn.setRequestMethod("GET");
-            conn.setRequestProperty("User-Agent", "AdblockGamerPro/7.6");
+            conn.setRequestProperty("User-Agent", "AdblockGamerPro/7.7");
             if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return;
             try (InputStream in = conn.getInputStream();
                  BufferedReader br = new BufferedReader(
                          new InputStreamReader(in, StandardCharsets.UTF_8), 65536)) {
                 String line;
                 while ((line = br.readLine()) != null) {
-                    if (out.size() >= 420000) break;
+                    if (out.size() >= 650000) break;
                     String host = extractHost(line);
                     if (host != null && !host.startsWith("localhost")) {
                         out.add(host);

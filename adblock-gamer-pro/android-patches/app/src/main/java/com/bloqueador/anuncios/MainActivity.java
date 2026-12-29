@@ -51,7 +51,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Interfaz nativa Cyber-Reactor v7.6 (2027 Anti-Drop + Zero-Ads) sincronizada con la Web App y 36 DNS. */
+/** Interfaz nativa Cyber-Reactor v7.7 (2027 Anti-Drop + Zero-Ads) sincronizada con la Web App y 36 DNS. */
 public class MainActivity extends Activity {
 
     private static final int REQ_VPN = 42;
@@ -115,6 +115,8 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean loadingPrefs = false;
+    private boolean dnsSpinnerUserTouch = false;
+    private int lastSyncedDnsPos = -1;
     private long enabledAt = 0;
     private long lastAutoStartAt = 0;
 
@@ -136,11 +138,16 @@ public class MainActivity extends Activity {
         try {
             prefs = Blocklist.prefs(this);
 
-            if (!prefs.getBoolean(Blocklist.KEY_DNS_MIGRATED_32, false)) {
-                prefs.edit()
-                        .putInt(Blocklist.KEY_DNS_PROVIDER, DnsProviders.DEFAULT)
+            if (!prefs.getBoolean(Blocklist.KEY_DNS_MIGRATED_77, false)) {
+                int oldProv = prefs.getInt(Blocklist.KEY_DNS_PROVIDER, DnsProviders.DEFAULT);
+                SharedPreferences.Editor ed = prefs.edit()
                         .putBoolean(Blocklist.KEY_DNS_MIGRATED_32, true)
-                        .apply();
+                        .putBoolean(Blocklist.KEY_DNS_MIGRATED_76, true)
+                        .putBoolean(Blocklist.KEY_DNS_MIGRATED_77, true);
+                if (oldProv == 2 || oldProv == 3 || oldProv == 8 || oldProv == 18 || oldProv == 24 || oldProv == 25) {
+                    ed.putInt(Blocklist.KEY_DNS_PROVIDER, DnsProviders.DEFAULT);
+                }
+                ed.apply();
             }
 
             setContentView(buildUi());
@@ -159,10 +166,12 @@ public class MainActivity extends Activity {
 
     private void autoUpdateListIfNeeded() {
         int before = Blocklist.count(this);
-        if (before >= 140000) return;
+        boolean refreshed77 = prefs.getBoolean(Blocklist.KEY_BLOCKLIST_77_REFRESHED, false);
+        if (before >= 140000 && refreshed77) return;
         new Thread(() -> {
             int n = Blocklist.download(getApplicationContext());
             if (n > 0) {
+                prefs.edit().putBoolean(Blocklist.KEY_BLOCKLIST_77_REFRESHED, true).apply();
                 handler.post(() -> {
                     reloadRules();
                     refresh();
@@ -343,7 +352,7 @@ public class MainActivity extends Activity {
         titleRow.addView(brand);
 
         TextView ver = new TextView(this);
-        ver.setText("· v7.6");
+        ver.setText("· v7.7");
         ver.setTextSize(12);
         ver.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         ver.setTextColor(CYAN);
@@ -405,7 +414,7 @@ public class MainActivity extends Activity {
 
         // Clean unboxed live TUN0 telemetry line matching Web v7.6
         tvTopUptime = new TextView(this);
-        tvTopUptime.setText("TUN0 · EN ESPERA · v7.6");
+        tvTopUptime.setText("TUN0 · EN ESPERA · v7.7");
         tvTopUptime.setTextSize(10.5f);
         tvTopUptime.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         tvTopUptime.setTextColor(TEXT_MUTED);
@@ -1023,7 +1032,7 @@ public class MainActivity extends Activity {
         swCard.addView(divider());
         swCard.addView(switchRow(R.drawable.ic_nav_shield, "Filtro profundo HTTPS (SNI)", "Corta anuncios que esquivan el DNS en juegos y apps", 1));
         swCard.addView(divider());
-        swCard.addView(switchRow(R.drawable.ic_row_doh, "Excluir WhatsApp / Instagram", "Evita fallos en llamadas y mensajes de Meta", 2));
+        swCard.addView(switchRow(R.drawable.ic_row_doh, "Excluir WhatsApp (VoIP)", "Evita fallos en llamadas; Facebook/Instagram SÍ filtrados", 2));
         swCard.addView(divider());
         swCard.addView(switchRow(R.drawable.ic_nav_activity, "Cortar QUIC (UDP 443 y 8443)", "Evita que Chrome/WebView/ads esquiven el filtro TCP", 3));
         swCard.addView(divider());
@@ -1721,21 +1730,29 @@ public class MainActivity extends Activity {
         etAllow.setText(prefs.getString(Blocklist.KEY_CUSTOM_ALLOW, ""));
         int prov = prefs.getInt(Blocklist.KEY_DNS_PROVIDER, DnsProviders.DEFAULT);
         if (prov < 0 || prov >= DnsProviders.ALL.length) prov = DnsProviders.DEFAULT;
-        spProvider.setSelection(prov);
+        lastSyncedDnsPos = prov;
+        spProvider.setSelection(prov, false);
         if (tvDnsNote != null) tvDnsNote.setText(DnsProviders.get(prov).note);
 
         int scope = prefs.getInt(Blocklist.KEY_NETWORK_SCOPE, 0);
         if (scope < 0 || scope > 2) scope = 0;
-        spScope.setSelection(scope);
+        spScope.setSelection(scope, false);
         styleScopeQuickButtons(scope);
         styleAntiDisconnectButton();
 
+        spProvider.setOnTouchListener((v, event) -> {
+            dnsSpinnerUserTouch = true;
+            return false;
+        });
         spProvider.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> par, View v, int pos, long id) {
                 if (tvDnsNote != null) tvDnsNote.setText(DnsProviders.get(pos).note);
-                if (loadingPrefs) return;
+                // Ignora el disparo automático de Android al abrir la pestaña Filtros por primera vez.
+                if (loadingPrefs || !dnsSpinnerUserTouch) return;
+                dnsSpinnerUserTouch = false;
                 int cur = prefs.getInt(Blocklist.KEY_DNS_PROVIDER, DnsProviders.DEFAULT);
                 if (pos != cur) {
+                    lastSyncedDnsPos = pos;
                     prefs.edit().putInt(Blocklist.KEY_DNS_PROVIDER, pos).apply();
                     if (AdBlockVpnService.SERVICE_RUNNING.get()) reconnectVpn();
                     toast("DNS: " + DnsProviders.get(pos).name);
@@ -1995,7 +2012,7 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(ROSE);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#24111B"), Color.parseColor("#5C2032"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 DETENIDO · v7.6");
+                tvTopUptime.setText("TUN0 DETENIDO · v7.7");
                 tvTopUptime.setTextColor(ROSE);
             }
         } else if (!real) {
@@ -2020,7 +2037,7 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(AMBER);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#241B0E"), Color.parseColor("#664818"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 SINCRONIZANDO · v7.6");
+                tvTopUptime.setText("TUN0 SINCRONIZANDO · v7.7");
                 tvTopUptime.setTextColor(AMBER);
             }
         } else {
@@ -2041,7 +2058,7 @@ public class MainActivity extends Activity {
             tvTopKey.setTextColor(EMERALD);
             topKeyBox.setBackground(roundedBg(Color.parseColor("#082B24"), Color.parseColor("#00E68A"), 999));
             if (tvTopUptime != null) {
-                tvTopUptime.setText("TUN0 EN LÍNEA · " + formatUptime() + " · v7.6");
+                tvTopUptime.setText("TUN0 EN LÍNEA · " + formatUptime() + " · v7.7");
                 tvTopUptime.setTextColor(EMERALD);
             }
         }
@@ -2091,10 +2108,17 @@ public class MainActivity extends Activity {
         tvRowQuic.setText(String.valueOf(AdBlockVpnService.QUIC_DROPPED.get()));
 
         int prov = prefs.getInt(Blocklist.KEY_DNS_PROVIDER, DnsProviders.DEFAULT);
+        if (prov < 0 || prov >= DnsProviders.ALL.length) prov = DnsProviders.DEFAULT;
         tvRowDns.setText(shortDnsName(DnsProviders.get(prov).name));
+        if (spProvider != null && prov != lastSyncedDnsPos) {
+            lastSyncedDnsPos = prov;
+            dnsSpinnerUserTouch = false;
+            spProvider.setSelection(prov, false);
+        }
+        if (tvDnsNote != null) tvDnsNote.setText(DnsProviders.get(prov).note);
         if (tvUpdateStatus != null) {
             tvUpdateStatus.setText("Dominios activos: " + String.format("%,d", domains)
-                    + (domains >= 120000 ? " (HaGeZi Pro + StevenBlack)" : " (lista base, pulsa para ampliar)"));
+                    + (domains >= 120000 ? " (AdGuard + HaGeZi Pro++ + 1Hosts + OISD + StevenBlack)" : " (lista base, pulsa para ampliar)"));
         }
 
         renderHistory();
@@ -2491,7 +2515,7 @@ public class MainActivity extends Activity {
                     ? new Notification.Builder(this, chId)
                     : new Notification.Builder(this);
             b.setSmallIcon(R.drawable.ic_stat_shield)
-                    .setContentTitle("Adblock Gamer Pro v7.6")
+                    .setContentTitle("Adblock Gamer Pro v7.7")
                     .setContentText("Notificaciones Cyber-Reactor funcionando correctamente")
                     .setContentIntent(pi)
                     .setAutoCancel(true);

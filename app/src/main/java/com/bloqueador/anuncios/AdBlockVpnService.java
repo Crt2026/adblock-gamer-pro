@@ -54,7 +54,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
-/** Servicio VPN v7.6 (2027 Anti-Drop + Zero-Ads): caché DNS TTL, circuit-breaker, pool 160 hilos, 36 DNS y cero fugas Meta/DoH. */
+/** Servicio VPN v7.7 (2027 Anti-Drop + Zero-Ads): default AdGuard DNS (UDP+DoT+DoH), caché TTL, DoH-first Control D y 5 listas completas. */
 public class AdBlockVpnService extends VpnService {
 
     public static final String ACTION_START = "com.bloqueador.anuncios.START";
@@ -208,9 +208,9 @@ public class AdBlockVpnService extends VpnService {
     private boolean blockAll;
     private boolean antiDisconnect;
     private volatile boolean batterySaver = true;
-    private String upstreamPrimary = "76.76.2.2";
-    private String upstreamSecondary = "94.140.14.14";
-    private String upstreamDotHost = "p2.freedns.controld.com";
+    private String upstreamPrimary = "94.140.14.14";
+    private String upstreamSecondary = "94.140.15.15";
+    private String upstreamDotHost = "dns.adguard-dns.com";
     private volatile boolean useSecondary = false;
     private volatile long encryptedUntilMs = 0L;
 
@@ -408,7 +408,7 @@ public class AdBlockVpnService extends VpnService {
                         + " bloqueados | " + PACKETS_READ.get() + " paquetes"
                 : "Conectando túnel Cyber-Reactor...";
         b.setSmallIcon(R.drawable.ic_stat_shield)
-                .setContentTitle("Adblock Gamer Pro v7.6")
+                .setContentTitle("Adblock Gamer Pro v7.7")
                 .setContentText(txt)
                 .setContentIntent(pi)
                 .setOngoing(true)
@@ -441,23 +441,25 @@ public class AdBlockVpnService extends VpnService {
             notifyBlocks = p.getBoolean(Blocklist.KEY_NOTIFY_BLOCKS, true);
             antiDisconnect = p.getBoolean(Blocklist.KEY_ANTI_DISCONNECT, true);
             batterySaver = p.getBoolean(Blocklist.KEY_BATTERY_SAVER, true);
-            // Migración única v7.6: evita quedar pegado en controld_oisd (3) o Mullvad retirado (8/24/25)
-            // que causaban timeouts en UDP/53 y desconexiones continuas.
+            // Migración única v7.7: saca al usuario de Control D UDP-inestable (2/3), Mullvad retirado (8/24/25)
+            // y controld_hagezi_tif no-adblock (18) hacia AdGuard DNS (0: 94.140.14.14, probado 0.0.0.0 en Emochi/AdMob/BidMachine).
             int provIdx = p.getInt(Blocklist.KEY_DNS_PROVIDER, DnsProviders.DEFAULT);
-            if (!p.getBoolean(Blocklist.KEY_DNS_MIGRATED_76, false)) {
-                if (provIdx == 3 || provIdx == 8 || provIdx == 24 || provIdx == 25) {
-                    provIdx = DnsProviders.DEFAULT; // Control D p2 (76.76.2.2) activo UDP+DoH 0.0.0.0
+            if (!p.getBoolean(Blocklist.KEY_DNS_MIGRATED_77, false)) {
+                if (provIdx == 2 || provIdx == 3 || provIdx == 8 || provIdx == 18 || provIdx == 24 || provIdx == 25) {
+                    provIdx = DnsProviders.DEFAULT;
                     p.edit().putInt(Blocklist.KEY_DNS_PROVIDER, provIdx)
-                            .putBoolean(Blocklist.KEY_DNS_MIGRATED_76, true).apply();
+                            .putBoolean(Blocklist.KEY_DNS_MIGRATED_76, true)
+                            .putBoolean(Blocklist.KEY_DNS_MIGRATED_77, true).apply();
                 } else {
-                    p.edit().putBoolean(Blocklist.KEY_DNS_MIGRATED_76, true).apply();
+                    p.edit().putBoolean(Blocklist.KEY_DNS_MIGRATED_76, true)
+                            .putBoolean(Blocklist.KEY_DNS_MIGRATED_77, true).apply();
                 }
             }
             DnsProviders.Provider prov = DnsProviders.get(provIdx);
             String customDns = p.getString(Blocklist.KEY_CUSTOM_DNS, "");
             boolean validCustom = customDns != null && isIpv4(customDns.trim());
             upstreamPrimary = validCustom ? customDns.trim() : prov.primary;
-            upstreamSecondary = validCustom ? "76.76.2.2"
+            upstreamSecondary = validCustom ? "94.140.14.14"
                     : (prov.secondary.isEmpty() || prov.secondary.equals(prov.primary)
                             ? "94.140.14.14" : prov.secondary);
             upstreamDotHost = validCustom ? "" : (prov.dotHost == null ? "" : prov.dotHost);
@@ -863,9 +865,9 @@ public class AdBlockVpnService extends VpnService {
             }
         }
         if (expired > 0) {
-            // Primero rota a DNS secundario UDP (más rápido); solo entra a DoT/DoH 20s si siguen cayendo consultas.
-            useSecondary = !useSecondary;
-            if (udpMisses.addAndGet(expired) >= 5) {
+            // Rota al DNS secundario UDP rápido; solo entra a DoH/DoT 20s si siguen cayendo consultas.
+            if (expired >= 2) useSecondary = !useSecondary;
+            if (udpMisses.addAndGet(expired) >= 4) {
                 encryptedUntilMs = now + ENCRYPTED_RETRY_WINDOW_MS;
                 udpMisses.set(0);
             }
@@ -969,18 +971,25 @@ public class AdBlockVpnService extends VpnService {
     }
 
     private void sendEncryptedDns(byte[] query, int clientIp, int clientPort, int dnsIp, int origId, String cacheKey) {
-        String sni = upstreamDotHost.isEmpty() ? "p2.freedns.controld.com" : upstreamDotHost;
-        String ip = upstreamDotHost.isEmpty() ? "76.76.2.2" : upstreamPrimary;
-        byte[] resp = queryDot(ip, sni, query);
-        if (resp == null) resp = queryDoh(ip, sni, dohPathFor(sni), query);
-        if (resp == null && !"76.76.2.2".equals(ip)) {
-            resp = queryDoh("76.76.2.2", "p2.freedns.controld.com", "/p2", query);
+        String sni = upstreamDotHost.isEmpty() ? "dns.adguard-dns.com" : upstreamDotHost;
+        String ip = upstreamDotHost.isEmpty() ? "94.140.14.14" : upstreamPrimary;
+        byte[] resp;
+        // Control D suele bloquear/hacer timeout en DoT 853; probar DoH 443 primero ahorra 2.2s por consulta.
+        if (sni.endsWith(".freedns.controld.com")) {
+            resp = queryDoh(ip, sni, dohPathFor(sni), query);
+            if (resp == null) resp = queryDot(ip, sni, query);
+        } else {
+            resp = queryDot(ip, sni, query);
+            if (resp == null) resp = queryDoh(ip, sni, dohPathFor(sni), query);
         }
         if (resp == null && !"94.140.14.14".equals(ip)) {
             resp = queryDot("94.140.14.14", "dns.adguard-dns.com", query);
         }
         if (resp == null) {
             resp = queryDoh("94.140.14.14", "dns.adguard-dns.com", "/dns-query", query);
+        }
+        if (resp == null && !"76.76.2.2".equals(ip)) {
+            resp = queryDoh("76.76.2.2", "p2.freedns.controld.com", "/p2", query);
         }
         if (resp != null && resp.length >= 12) {
             cacheDnsResponse(cacheKey, resp);
